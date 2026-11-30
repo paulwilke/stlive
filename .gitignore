@@ -1,6 +1,11 @@
-/target
 .stlive/
 *.image
 *.changes
-Cargo.lock.bak
 PharoDebug.log
+# development builds and test state (tools/build-dev.sh, tests/diff, tools/build-reference.sh, tools/make-dist.sh)
+.stl-home/
+.stlive-test/
+ref/
+launcher/stl
+dist/
+experiments/

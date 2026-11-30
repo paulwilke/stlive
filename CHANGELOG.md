@@ -1,7 +1,31 @@
 # Changelog
 
-## Unreleased – fixes
-Six bugs found while porting stlive to an experimental pure-Pharo client and fuzzing both against each other. Each has a test that failed before the fix.
+## 0.11.0 – stlive in Pharo
+The Rust CLI is replaced by a reimplementation written entirely in Pharo Smalltalk. Commands, options and output stay the same; what changes is how stlive is installed and what runs on your machine.
+
+**What changes for users**
+- **Install from a release archive.** Download `stlive-0.11.0-macos.tar.gz` from the [GitHub release](https://github.com/paulwilke/stlive/releases), unpack it and run `./install.sh`. It downloads Pharo 14 into `~/.stl/pharo` (or uses a local one with `--vm VM --image IMG`), builds the control image (about a minute) and installs `~/.stl/bin/stlive`. `--bin DIR` also links `DIR/stlive` (a foreign `stlive` there is never replaced); `--uninstall` removes only what it installed; `STL_HOME=/path` installs elsewhere. Running it again updates in place, and an interrupted update leaves the old installation working. Put `~/.stl/bin` on your PATH.
+- **No Rust toolchain needed.** The installer needs bash, perl (`/usr/bin/perl`), curl and unzip. A C compiler is used only when the bundled universal launcher does not run.
+- **A control image in `~/.stl`** (`STL_HOME`). `stlive` is a small C launcher (with a bash fallback) that passes each command over loopback TCP, authenticated with a token in `~/.stl/ctl.json` (umask 077), to one long-running Pharo 14 image. That image runs every command and talks to your work images as before. The first command starts it (about 0.2 s); it uses about 240 MB RAM while it runs. `stlive ctl status` shows it, `stlive ctl stop` stops it; its log is `~/.stl/control.log`.
+- **Work images are unchanged.** Templates in `~/.stlive`, project `.stlive` directories, `stlive init`, Pharo 13 and 14 work images and the server protocol are those of 0.10.0. Work images still listen on 127.0.0.1 without authentication; the token protects only the control image.
+- **macOS only.** Linux is planned but untested. Windows, where 0.10.0 ran the core commands, is not supported by 0.11.0.
+- **Upgrading from 0.10.0**: install, then put `~/.stl/bin` before `~/.cargo/bin` on your PATH or run `cargo uninstall stlive`. Existing homes and project directories keep working; no new `init` is needed.
+
+**Compatibility**
+- Output is byte-identical to the Rust CLI 0.10.0 with the fixes below: stdout, stderr, exit codes, `--pretty`, `--text`, `--log` lines, the files written and their modes. Checked by 17 differential suites (about 1,950 checks) against the Rust binary on Pharo 13 and 14, and in a benchmark against 0.10.0, where 0 of 830 outputs differed.
+- Known differences, all intentional:
+  - Usage errors print one JSON line with `code: "usage"` on stdout. The Rust CLI printed text on stderr. Both exit 2.
+  - Environment variables whose value is not valid UTF-8 are not passed to child processes.
+  - `--version` prints `stlive 0.11.0`.
+
+**Speed**: as 0.10.0. Light commands (`ping`, `eval`, `status`, `method show`, `changes list`, `test list`) take 0.1–0.2 ms more for the hop through the control image. `run --eval` takes 343 ms against 346 ms (Pharo 14); `start` and `stop` together 721 ms against 755 ms.
+
+**Fixes in the CLI**
+- **`test run --fresh` no longer waits 10 s at the end.** 0.10.0 waited for a child process it had not reaped itself.
+
+**Licences**: stlive stays MIT. Two parts are ports of Rust crates: the JSON parser (serde_json, MIT) and the unified diff (similar, Apache-2.0). See THIRD-PARTY-NOTICES.
+
+**Fixes in the server and in save/drift**. Six bugs found while porting stlive to Pharo and fuzzing both implementations against each other. Each has a test that failed before the fix. A work image gets the server fixes at its next `start`.
 
 **Server**
 - **Requests over 100 kB are served.** `serve:` read the request line with `SocketStream>>upTo:`, which stops at 100 000 bytes and answers the part read: `eval --file` with a large file ended in `connection_lost`. Requests may now be up to 64 MB; a longer one is answered with `request_too_large`.

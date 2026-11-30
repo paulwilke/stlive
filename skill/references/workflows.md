@@ -4,6 +4,8 @@ Sections: 1 Setup and instances · 2 Output, fields and exit codes · 3 Explorin
 
 ## 1 Setup and instances
 
+stlive 0.11.0 (macOS) is installed from a release archive with its `install.sh`: the CLI is `~/.stl/bin/stlive`, run by a control image in `~/.stl`. No Rust is needed. See the repository's docs/operations.md.
+
 ```sh
 stlive init                    # once per machine: Pharo 14 (or --pharo 13) and an image with the server, in ~/.stlive
 stlive start                   # in the project directory; state in ./.stlive
@@ -148,6 +150,7 @@ Anything touching widgets runs with `--ui` (`eval`, `method compile`, `debug eva
 | Background work stopped | `image info` → `background_errors`, and the instance log |
 | `ui_unavailable` | Close the modal dialog or wait; retry |
 | Instance never comes up (no port file, VM at 100 % CPU) | Image saved by stlive 0.7.x or older: read the log lines `start` prints, delete `.stlive/NAME.image` (keep a backup if it holds unsaved work), `start` again and reload |
+| `stlive` hangs, or exits 3 without JSON | The control image may be stuck: `stlive ctl status`, `~/.stl/control.log`; `stlive ctl stop` restarts it with the next command. Work images are not affected |
 | Exit 5 | The client gave up; `stlive ping`, inspect state, then decide whether to resend |
 | jq fails on output stored in a variable | `echo` under `/bin/sh` turns `\n` inside JSON strings into newlines; pipe directly or use `printf '%s' "$out" \| jq …` |
 | A 0.10 field or option is missing (`value_is_exception`, `--print-limit`, `unsaved_changes` in `status`, definitions in `drift`; `stop` always wants `--force`) | The instance still runs the server of the stlive that started it; the server is upgraded at the next `start`. Client-side checks (`outcome`, `client_timeout`, the `save` conflict check) work regardless. Do not restart a shared image for this – tell its owner |

@@ -2,7 +2,7 @@
 # End-to-end test against a real Pharo image. Needs `stlive init` done once, plus jq.
 # Usage: tests/e2e.sh [path/to/stlive]
 set -u
-BIN=${1:-$(cd "$(dirname "$0")/.." && pwd)/target/release/stlive}
+BIN=${1:-${STLIVE_BIN:-$HOME/.stl/bin/stlive}}
 stlive_bin() { "$BIN" "$@"; }; S=stlive_bin   # the path may contain spaces; $S stays usable unquoted
 WORK=$(mktemp -d); cd "$WORK"
 export STLIVE_DIR="$WORK/.stlive"

@@ -2,24 +2,33 @@
 
 Inspect a running **Pharo Smalltalk** image, keep a failed execution available for debugging, compile a fix, and save the source changes to Git.
 
-ST Live is for developers and coding agents that work through a shell. The short-lived Rust client talks to a long-lived Pharo image; objects and debugger sessions stay in Pharo between commands.
+ST Live is for developers and coding agents that work through a shell. The `stlive` command is a small launcher that hands each command to a long-running Pharo control image, which talks to your project's Pharo image; objects and debugger sessions stay in Pharo between commands. stlive is written entirely in Pharo Smalltalk.
 
 ## Install and try it
 
-You need a Rust toolchain, plus `curl` and `unzip` for automatic setup. Setup downloads Pharo 14 (or 13 with `stlive init --pharo 13`); one binary supports both. macOS and Linux are the primary platforms; core commands have also been verified on Windows 11. See [platform support](docs/operations.md#platform-support).
+stlive 0.11.0 runs on **macOS**. Linux is planned but untested; Windows, which 0.10.0 supported for core commands, is not supported. See [platform support](docs/operations.md#platform-support).
+
+You need bash, perl (standard on macOS), and `curl` and `unzip` for the Pharo download. No Rust toolchain is needed, and no compiler unless the bundled launcher does not run on your Mac. Download `stlive-0.11.0-macos.tar.gz` from the [releases page](https://github.com/paulwilke/stlive/releases), then:
 
 ```sh
-cargo install --git https://github.com/paulwilke/stlive --locked
+tar xzf stlive-0.11.0-macos.tar.gz
+cd stlive-0.11.0-macos
+./install.sh
+export PATH="$HOME/.stl/bin:$PATH"   # add this to your shell profile
 stlive init
 ```
 
-`init` builds a reusable server template under `~/.stlive`; it does not start a project instance. To use an existing local Pharo installation instead:
+`install.sh` downloads Pharo 14 into `~/.stl`, builds the control image (about a minute) and installs `~/.stl/bin/stlive`. `--bin DIR` also links `DIR/stlive`; `--vm VM --image IMG` uses a local Pharo 14 instead of the download; `--uninstall` removes what it installed. Running it again updates in place. See [installation](docs/operations.md#installation).
+
+`init` is needed once per machine. It builds a reusable server template under `~/.stlive`; it does not start a project instance. To use an existing local Pharo installation instead:
 
 ```sh
 stlive init --vm /absolute/path/to/Pharo --image /absolute/path/to/Pharo.image
 ```
 
 `init` uses Pharo 14 on a fresh home; `stlive init --pharo 13` installs Pharo 13 instead. If the home already has a template of another version, `init --pharo N` installs N beside it (the existing default stays), and `stlive start --pharo N` / `stlive run --pharo N` use it. With `--vm/--image` the version of the given image is detected. Homes made by earlier releases (Pharo 13, no version recorded) keep working unchanged.
+
+**Upgrading from 0.10.0:** install as above and put `~/.stl/bin` before `~/.cargo/bin` on your PATH, or run `cargo uninstall stlive`. Existing `~/.stlive` homes and project `.stlive` directories keep working; there is no need to run `init` again.
 
 Then, in your project directory:
 
@@ -83,7 +92,8 @@ Other shell-capable agents can read the same instructions. Guidance does not gua
 - `stop --force` discards image state not snapshotted. Save source changes before stopping; see [storage and lifecycle](docs/operations.md#storage-and-lifecycle).
 - Reloading a baseline lets files overwrite modified packages in the image. Save live changes first if you want to retain them, or use `load --protect-unsaved` to have the load refused instead.
 - `save` refuses to overwrite a method that was changed in its file after the image read it (`save_conflict`); `save --force` lets the image win.
-- The server accepts arbitrary Smalltalk on loopback, **without authentication**. Keep it local; use `image export` to remove it from an exported application image.
+- The server in a work image accepts arbitrary Smalltalk on loopback, **without authentication**; any local user can reach it. Keep it local, do not use stlive on a multi-user machine shared with untrusted users, and use `image export` to remove the server from an exported application image.
+- The control image in `~/.stl` accepts only connections that present the token in `~/.stl/ctl.json` (readable only by you). The token protects the control image, not the work images.
 - `attach` needs an existing compatible JSON-line evaluation endpoint. It cannot attach to an arbitrary Pharo process by PID. See [attaching](docs/operations.md#attach-to-an-existing-image).
 
 ## Documentation
@@ -94,7 +104,7 @@ Other shell-capable agents can read the same instructions. Guidance does not gua
 | [Project workflows](docs/workflows.md) | Baselines, source round trips, fresh tests and GUI work |
 | [Operations and troubleshooting](docs/operations.md) | Directories, instances, exit codes, compatibility and recovery |
 | [Command reference](docs/commands.md) | Generated command and option help |
-| [Architecture](docs/architecture.md) | Protocol, workers, sessions and implementation |
+| [Architecture](docs/architecture.md) | Launcher, control image, protocol, workers, sessions and implementation |
 | [Agent skill](skill/SKILL.md) | Compact guidance for coding agents |
 | [Changelog](CHANGELOG.md) | Version-specific changes and historical validation |
 
@@ -102,19 +112,18 @@ Application examples: [paulwilke/stlive-examples](https://github.com/paulwilke/s
 
 ## Development
 
+The CLI runs in the control image; its sources and the work-image server (`smalltalk/src/`) are Smalltalk. See [Developing stlive](docs/architecture.md#developing-stlive) for building a release archive and a development control image, and [validation](docs/operations.md#validation-and-known-limitations).
+
 ```sh
-cargo build --release --locked
-cargo test --release --locked
-# Requires an initialized template and jq; starts a temporary instance:
+# Requires an initialized template and jq; starts a temporary instance.
+# Tests ~/.stl/bin/stlive unless given another stlive (argument or STLIVE_BIN):
 ./tests/e2e.sh
-# Regenerate CLI help after changing commands:
+# Regenerate CLI help after changing commands (uses the stlive on PATH, or STLIVE_BIN):
 ./scripts/gen-reference.sh
 ```
 
-Rust client code is in `src/`; the Pharo server and SUnit tests are in `smalltalk/src/`. Smalltalk sources are embedded in the binary and loaded during setup. See [architecture](docs/architecture.md) and [validation](docs/operations.md#validation-and-known-limitations).
-
 ## License
 
-MIT; see [LICENSE](LICENSE). Setup fetches Pharo and NeoJSON from upstream; exported applications containing them must retain their MIT notices. See [third-party software](docs/operations.md#third-party-software).
+MIT; see [LICENSE](LICENSE). Two parts are ports of Rust crates: the JSON parser (serde_json, MIT) and the unified diff (similar, Apache-2.0); see [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES). Setup fetches Pharo and NeoJSON from upstream; exported applications containing them must retain their MIT notices. See [third-party software](docs/operations.md#third-party-software).
 
 ST Live is independent of the Pharo project and consortium. Product names identify supported software and do not imply endorsement.

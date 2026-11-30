@@ -2,10 +2,28 @@
 
 [Documentation home](../README.md#documentation) · [Project workflows](workflows.md) · [Command reference](commands.md)
 
+## Installation
+
+stlive 0.11.0 is installed from a release archive; it needs no Rust toolchain. On macOS you need bash, perl (`/usr/bin/perl`), and `curl` and `unzip` for the Pharo download. Download `stlive-0.11.0-macos.tar.gz` from the [releases page](https://github.com/paulwilke/stlive/releases), unpack it and run `./install.sh` in the unpacked directory.
+
+`install.sh` downloads Pharo 14 from get.pharo.org into `~/.stl/pharo`, builds the control image (about a minute) and installs `~/.stl/bin/stlive`. A C compiler is used only when the bundled launcher does not run on your machine. Then put `~/.stl/bin` on your PATH and run `stlive init` once if you have no template yet.
+
+| Option | Effect |
+|---|---|
+| `--vm VM --image IMG` | Build the control image from a local Pharo 14 instead of downloading one |
+| `--bin DIR` | Also link `DIR/stlive`; an existing `stlive` there that is not ours is never replaced |
+| `--uninstall` | Stop the control image and remove only what `install.sh` installed; `~/.stlive` and project `.stlive` directories are untouched |
+| `STL_HOME=/path ./install.sh` | Install elsewhere; set `STL_HOME` to the same path when you run `stlive` |
+
+Running `install.sh` of a newer archive updates the installation in place. An interrupted update leaves the old installation working.
+
+**Upgrading from 0.10.0.** Install as above. If the Rust `stlive` is still installed, put `~/.stl/bin` before `~/.cargo/bin` on your PATH, or remove it with `cargo uninstall stlive`. Templates in `~/.stlive`, project `.stlive` directories and instances made by 0.10.0 keep working; there is no need to run `init` again.
+
 ## Storage and lifecycle
 
 | Location | Contents | Configuration |
 |---|---|---|
+| Control image, default `~/.stl` | The control image that runs every command, its token (`ctl.json`), log and `bin/stlive` | `STL_HOME` |
 | Home, default `~/.stlive` | VM, template image, embedded source trees, setup logs | `STLIVE_HOME` |
 | Project state, default `./.stlive` | Instance images, PID/port files, logs and screenshots | `--state-dir` / `STLIVE_DIR` |
 | Your source directory, often `src` | Tonel files you review and commit | `save --dir`, `load --repository` |
@@ -41,6 +59,7 @@ Most request commands print JSON containing `ok`, plus `result` or `error`. Use 
 - `run`: program result on stdout, errors on stderr.
 - `changes watch`: a stream of JSON lines rather than one final response.
 - `--help` / `--version`: ordinary text.
+- Usage errors (an unknown option, a missing argument): one JSON line with `error.code: "usage"` on stdout, exit 2. Before 0.11.0 they were text on stderr.
 
 `test run` can return `ok: true` while reporting failed tests: `ok` says that the run took place, and the CLI exits 1. Read `result.outcome` (`passed` or `failed`, as the exit code counts it), then `ran`, `passed`, `failed` and `skipped`.
 
@@ -74,6 +93,7 @@ Read errors even if an invocation completed quickly. A Pharo exception usually b
 
 | Symptom | Next step |
 |---|---|
+| `stlive` hangs, or fails before doing anything (exit 3 with no JSON) | `stlive ctl status` shows whether the control image runs. Read `~/.stl/control.log`. `stlive ctl stop` stops it; the next command starts a fresh one. Work images are not affected. |
 | `not_initialized` | Check both home/state settings, then initialize the intended home. |
 | No running image / unreachable | Check `status`, `instances` and the instance log before starting or stopping anything. |
 | Compile succeeded, behavior unchanged | Inspect `stale_frames`; resume can still execute old methods. Reproduce again, accounting for earlier mutations. |
@@ -94,17 +114,17 @@ Do not delete the only copy of unsaved work when recovering an image. `start` re
 
 One binary supports **Pharo 13 and Pharo 14**. `stlive init` installs 14 by default; `stlive init --pharo 13` selects 13, and a second version is installed beside the default one (`~/.stlive/pharo13/`, `config-13.json`). `start --pharo N` and `run --pharo N` pick a version; an instance remembers the version of its image (`"pharo"` in its config, shown by `status`, `image info` and `instances`) and refuses `--pharo` of another one (`pharo_mismatch`). A template made before 0.9 has no version recorded; it is detected from the `PharoNN.x-….sources` file next to its image (or `printVersion`), never assumed. What differs: Pharo before 14 needs `st file --no-quit` to stay alive, Pharo 14 keeps running by default and rejects the flag; stlive picks the right form from the detected version. `start --gtk` (`--worker --headless`) is an unverified opt-in for Spec-Gtk style work; `--vm-arg` passes extra VM options.
 
-| Platform | Recorded coverage | Remaining uncertainty |
+| Platform | Status in 0.11.0 | Notes |
 |---|---|---|
-| macOS arm64 | Main development platform; headless and Spec2/Morphic GUI workflows | GUI E2E last recorded for 0.7.0 |
-| Linux x86-64 | Headless E2E recorded for 0.8.0; CI builds | Less exercised than macOS; no equivalent GUI claim |
-| Windows 11 | Orbit verified init/start/load/eval/tests with Pharo 13 and VM 10.3.9 in 0.8.1; Pharo 14 not tried | GUI, UI commands, open-ui and E2E suite not verified |
+| macOS | Supported (developed and tested on arm64; the bundled launcher is a universal binary) | Main development platform; headless and Spec2/Morphic GUI workflows |
+| Linux | Planned, untested | 0.10.0 recorded headless E2E runs on Linux x86-64; the 0.11.0 installer and launcher have not been tried there |
+| Windows | Not supported | 0.10.0 ran core commands on Windows 11; 0.11.0 does not. Use 0.10.0 there |
 
-Automatic download also depends on an upstream Pharo VM for your OS/architecture. Shell examples in these docs are not PowerShell scripts. Installation currently requires Rust; no prebuilt binaries are shipped.
+Work images can be Pharo 13 or 14 on every supported platform; the control image is always Pharo 14. Automatic download depends on an upstream Pharo VM for your OS/architecture.
 
 ## Validation and known limitations
 
-The 0.8.0 changelog records 203 headless E2E checks, 150 server SUnit tests and 36 Rust tests; 19 GUI checks were last recorded for 0.7.0. These are historical results, not a promise that every combination is tested on every commit. The GitHub workflow builds on macOS/Linux; it does not run the Pharo E2E suite, and its Clippy command currently tolerates failures. See [CHANGELOG.md](../CHANGELOG.md) for scope.
+The 0.11.0 CLI was checked against the Rust CLI 0.10.0 with 17 differential suites (about 1,950 checks) on Pharo 13 and 14: stdout, stderr, exit codes, `--pretty`, `--text`, `--log` lines and files written agree byte for byte, apart from the differences listed in the [changelog](../CHANGELOG.md). Earlier changelogs record 203 headless E2E checks and 150 server SUnit tests (0.8.0) and 19 GUI checks (0.7.0). These are recorded results, not a promise that every combination is tested on every commit. See [CHANGELOG.md](../CHANGELOG.md) for scope.
 
 - No single-stepping yet; resume, restart, return and rerun are available.
 - Direct VM stdout/stderr writes are not captured in live evaluation results; Transcript is captured.
@@ -112,10 +132,11 @@ The 0.8.0 changelog records 203 headless E2E checks, 150 server SUnit tests and 
 - `eval`-compiled source can retain LF line endings; Tonel loads and `method compile` use Pharo's CR convention. Build LF explicitly for protocols that require it.
 - Deep stacks are walked up to 100,000 frames; recursion summaries do not necessarily locate the initial call.
 - Headless background exceptions are logged and end the failing process. GUI background errors can still open Pharo's debugger.
-- No authentication or Unix-domain-socket transport. Anyone reaching the loopback port can execute code with the Pharo process's permissions.
+- Work images have no authentication and no Unix-domain-socket transport. Any local user reaching the loopback port can execute code with the Pharo process's permissions; do not use stlive on a multi-user machine shared with untrusted users. The token in `~/.stl/ctl.json` protects only the control image.
+- The control image uses about 240 MB RAM while it runs; `stlive ctl stop` ends it.
 
 The [agent skill](../skill/SKILL.md) provides a working method, not a model capability guarantee. A successful agent run on a small task does not establish broad Smalltalk competence, and an unsuccessful model run alone does not establish a broken CLI.
 
 ## Third-party software
 
-ST Live is MIT licensed. Setup fetches, rather than bundles, **Pharo** ([pharo.org](https://pharo.org), MIT) and **NeoJSON** ([svenvc/NeoJSON](https://github.com/svenvc/NeoJSON), MIT). Retain their license notices when distributing an exported image containing them. `init` loads NeoJSON for applications; ST Live's JSON-line protocol itself uses STON.
+ST Live is MIT licensed. Two parts of the control image are ports of Rust crates: the JSON parser (serde_json, MIT) and the unified diff (similar, Apache-2.0); see [THIRD-PARTY-NOTICES](../THIRD-PARTY-NOTICES). `install.sh` downloads Pharo 14 for the control image. Setup fetches, rather than bundles, **Pharo** ([pharo.org](https://pharo.org), MIT) and **NeoJSON** ([svenvc/NeoJSON](https://github.com/svenvc/NeoJSON), MIT). Retain their license notices when distributing an exported image containing them. `init` loads NeoJSON for applications; ST Live's JSON-line protocol itself uses STON.
