@@ -66,6 +66,7 @@ Do not change the same method in a file and live between one load and the next s
 - **test run --fresh**: the same. Without targets it picks the baseline's group `Tests`, or else added packages ending in `-Tests`; `result.targets_from` says which. Exit 6: the baseline did not load cleanly (errors, warnings or undeclared names).
 - **save --verify / drift**: exit 0 means image and files agree in what `compared` lists. They never check behaviour.
 - **Exit 5** (`client_timeout: true`): the client gave up waiting and the request may still run. Check with `stlive ping` before resending anything that changes state.
+- **`stlive` itself hangs, or exits 3 without JSON**: the control image that runs the CLI may be stuck. `stlive ctl status` shows it, `stlive ctl stop` restarts it with the next command; work images keep running.
 
 A failure that its message does not explain may have left a debug session: `error.session` after an eval, `result.groups[].sessions` after red tests. [Reference §7](references/workflows.md) shows how to read its frames and re-run after a fix.
 

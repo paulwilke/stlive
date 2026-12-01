@@ -9,85 +9,121 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  CARGO_TERM_COLOR: always
-
 jobs:
-  # Build and unit tests (no Pharo needed).
-  test:
-    name: test (${{ matrix.os }})
+  # The control image against the Rust CLI 0.10.0 (built from the git history by tools/build-reference.sh), byte for
+  # byte: tests/diff/run.sh, 17 suites. The Rust toolchain is needed only for that reference and the diff self-check.
+  diff:
+    name: diff (Pharo ${{ matrix.pharo }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo build --release
-      - run: cargo test --release
-
-  clippy:
-    name: clippy (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo clippy --release --all-targets -- -D warnings
-
-  # End-to-end against a real Pharo image: `stlive init --pharo N` into a fresh STLIVE_HOME, then tests/e2e.sh.
-  e2e:
-    name: e2e (Pharo ${{ matrix.pharo }}, ${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
         pharo: [13, 14]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    runs-on: macos-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # tools/build-reference.sh takes the Rust sources from an older commit
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Cache the Rust reference and cargo's downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ref
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ref-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/build-reference.sh') }}
+      - run: tools/build-reference.sh
+
+      # Templates as on a developer machine: Pharo 13 the default (~/.stlive/pharo), Pharo 14 beside it
+      # (~/.stlive/pharo14, the base of the development control image). The downloads are cached; init reuses them.
+      - name: Cache the Pharo downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.stlive/pharo
+            ~/.stlive/pharo14
+          key: templates-${{ runner.os }}-${{ runner.arch }}-v1-${{ hashFiles('tools/build-reference.sh') }}
+          restore-keys: templates-${{ runner.os }}-${{ runner.arch }}-v1-
+      - name: Templates (ref/stlive-rust init --pharo 13, then 14)
+        run: |
+          rm -f ~/.stlive/pharo/neojson.* ~/.stlive/pharo14/neojson.*
+          ref/stlive-rust init --pharo 13
+          ref/stlive-rust init --pharo 14
+      - name: A home whose default template is Pharo 14
+        if: matrix.pharo == 14
+        run: |
+          h=$RUNNER_TEMP/home14; mkdir -p "$h"
+          cp ~/.stlive/config-14.json "$h/config.json"; cp ~/.stlive/config-14.json "$h/config-14.json"
+          echo "STLIVE_HOME=$h" >> "$GITHUB_ENV"
+
+      - run: tools/build-dev.sh
+      - name: tests/diff/run.sh
+        run: OUT=$RUNNER_TEMP/suites tests/diff/run.sh pharo${{ matrix.pharo }} ${{ matrix.pharo }}
+      - name: Suite outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diff-pharo${{ matrix.pharo }}
+          path: ${{ runner.temp }}/suites
+          if-no-files-found: ignore
+      - name: Logs on failure
+        if: failure()
+        run: tail -n 50 .stl-home/control.log .stl-home/build.log 2>/dev/null || true
+
+  # A release archive installed as a user would (Pharo 14 downloaded by install.sh), then `stlive init --pharo N`
+  # into a fresh STLIVE_HOME and tests/e2e.sh against ~/.stl/bin/stlive.
+  e2e:
+    name: e2e (Pharo ${{ matrix.pharo }})
+    strategy:
+      fail-fast: false
+      matrix:
+        pharo: [13, 14]
+    runs-on: macos-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: A fresh STLIVE_HOME outside the checkout
         run: echo "STLIVE_HOME=$RUNNER_TEMP/stlive-home" >> "$GITHUB_ENV"
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - name: Tools for the e2e scripts (jq, curl, unzip; xvfb for the GUI test on Linux)
-        if: runner.os == 'Linux'
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq jq curl unzip xvfb
-      - run: cargo build --release
-
-      # The get.pharo.org download (VM + image, ~100 MB) per version and platform. The directory also holds
-      # neojson.image, which `init` builds from the downloaded image with the Metacello script in src/init.rs,
-      # so the exact key includes that file; an older entry still saves the download and only NeoJSON is reloaded.
+      - name: Release archive
+        run: tools/make-dist.sh
+      - name: install.sh from the archive
+        run: |
+          mkdir -p "$RUNNER_TEMP/unpack"
+          tar -xzf dist/stlive-*-macos.tar.gz -C "$RUNNER_TEMP/unpack"
+          "$RUNNER_TEMP"/unpack/stlive-*-macos/install.sh
+      # The work-image template download (VM + image, ~100 MB). The directory also holds neojson.image, which init
+      # builds from the download; a cached one from older server scripts is dropped, so only NeoJSON is reloaded.
       - name: Cache the Pharo ${{ matrix.pharo }} download
         id: pharo-cache
         uses: actions/cache@v4
         with:
           path: ${{ env.STLIVE_HOME }}/pharo
-          key: pharo-${{ matrix.pharo }}-${{ runner.os }}-${{ runner.arch }}-v1-${{ hashFiles('src/init.rs') }}
-          restore-keys: pharo-${{ matrix.pharo }}-${{ runner.os }}-${{ runner.arch }}-v1-
-      - name: Drop a NeoJSON image built by an older init.rs
+          key: pharo-${{ matrix.pharo }}-${{ runner.os }}-${{ runner.arch }}-v2-${{ hashFiles('smalltalk/src/StLiveControl/StlSources.class.st') }}
+          restore-keys: pharo-${{ matrix.pharo }}-${{ runner.os }}-${{ runner.arch }}-v2-
+      - name: Drop a NeoJSON image built by older server scripts
         if: steps.pharo-cache.outputs.cache-hit != 'true'
         run: rm -f "$STLIVE_HOME"/pharo/neojson.*
-
       - name: stlive init --pharo ${{ matrix.pharo }}
-        run: target/release/stlive init --pharo ${{ matrix.pharo }}
+        run: ~/.stl/bin/stlive init --pharo ${{ matrix.pharo }}
       - name: tests/e2e.sh
-        run: ./tests/e2e.sh
-      # tests/e2e-gui.sh opens real Pharo windows. On Linux it runs under a virtual X server; on the macOS runners
-      # it is left out: there is no reliable window session there, so a failure would say nothing about stlive.
-      - name: tests/e2e-gui.sh (xvfb)
-        if: runner.os == 'Linux'
-        run: xvfb-run -a -s "-screen 0 1280x1024x24" ./tests/e2e-gui.sh
-      - name: stlive logs on failure
+        run: tests/e2e.sh
+      # tests/e2e-gui.sh opens real Pharo windows; the macOS runners have no reliable window session, so a failure
+      # there would say nothing about stlive. Run it locally.
+      - name: Logs on failure
         if: failure()
         run: |
+          tail -n 50 ~/.stl/control.log ~/.stl/build.log 2>/dev/null || true
           find "$STLIVE_HOME" -maxdepth 2 -name '*.log' -print -exec tail -n 50 {} \; || true
+
+  # Installation scenarios of the archive: fresh (real Pharo download), update, interrupted update, --bin, --uninstall.
+  install:
+    name: install
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Release archive
+        run: tools/make-dist.sh
+      - name: tests/install-test.sh
+        run: tests/install-test.sh dist/stlive-*-macos.tar.gz
