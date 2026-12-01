@@ -273,9 +273,16 @@ if [ "${TESTRUN_FRESH:-1}" = 1 ]; then
   fresh test run --fresh --load TrBad --repository "$T/trbad"
   fresh test run --fresh --load TrUndecl --repository "$T/trundecl" TrUndeclThing
   fresh test run --fresh --load TrDemo --repository "tonel://$W/does-not-exist"
-  # --load-timeout: the image interrupts the load wherever it happens to be; its top frame is not compared
-  NAME="fresh --load-timeout 1" NORM_EXTRA="$NORM_EXTRA
-\"top\":\\{[^}]*\\}=>\"top\":TOP" fresh test run --fresh --load TrDemo --repository "$T/trdemo" --load-timeout 1
+  # Hold the baseline open long enough to make the timeout independent of load speed.
+  baseline "$W/trslow" TrSlow "        (Delay forSeconds: 10) wait.
+        spec package: 'TrSlow-Tests'"
+  cls "$W/trslow" TrSlow-Tests TrSlowTest TestCase 'testPass|self assert: true'
+  timeout_dir="$W/load-timeout"
+  _run l "$L" --state-dir "$timeout_dir" test run --fresh --load TrSlow --repository "$T/trslow" --load-timeout 500
+  check "fresh load timeout exits 6" [ "$(cat "$_tmp/l.rc")" = 6 ]
+  check "fresh load timeout reports load_failed with a timeout" \
+    jq -e '.ok == false and .error.code == "load_failed" and .error.load_error.kind == "timeout"' "$_tmp/l.out.raw"
+  check "fresh load timeout removes the temporary image" [ -z "$(temporaries "$timeout_dir")" ]
   fresh test run --fresh --load TrStub --repository "$T/trstub"
   fresh test run --fresh --load TrStub --repository "$T/trstub" TrStubTest
   fresh test run --fresh --load TrSfx --repository "$T/trsfx" --pharo 14 'TrSfx-Tests'

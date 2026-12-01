@@ -18,6 +18,23 @@ snap() { ls -laR "$HOME/.stl" "$HOME/.stlive" 2>/dev/null | grep -v '^total' | g
 before_homes=$(snap)
 works() { STL_HOME=$1 "$1/bin/stlive" --version >/dev/null 2>&1 && STL_HOME=$1 "$1/bin/stl" ctl status >/dev/null 2>&1; }
 
+echo "== release archive contents and ownership"
+if python3 -I - "$archive" <<'PYTHON'
+import sys
+import tarfile
+
+with tarfile.open(sys.argv[1]) as archive:
+    entries = archive.getmembers()
+    root = entries[0].name
+    for name in ("README.md", "docs/operations.md", "skill/SKILL.md", "skill/references/workflows.md"):
+        assert archive.getmember(f"{root}/{name}").isfile(), name
+    for entry in entries:
+        assert (entry.uid, entry.gid, entry.uname, entry.gname) == (0, 0, "root", "root"), entry.name
+        assert "/._" not in entry.name, entry.name
+PYTHON
+then ok "archive ships documentation and skill with neutral metadata"
+else no "archive contents and ownership"; fi
+
 echo "== fresh install, Pharo downloaded"
 rm -rf "$H"
 out=$(STL_HOME=$H "$inst" 2>&1); rc=$?
@@ -67,6 +84,11 @@ check "the foreign stlive is unchanged" [ "$(bin1/stlive)" = foreign ]
 out=$(STL_HOME=$H "$inst" --bin "$w/bin2" 2>&1); rc=$?
 check "--bin into an empty directory" [ $rc = 0 ]
 check "the --bin link runs this installation" [ "$(readlink bin2/stlive)" = "$H/bin/stl" ]
+
+echo "== update preserves the existing --bin link"
+out=$(STL_HOME=$H "$inst" 2>&1); rc=$?
+check "update without --bin exits 0" [ "$rc" = 0 ]
+check "existing --bin link still runs stlive" [ "$(STL_HOME=$H "$w/bin2/stlive" --version)" = "stlive $version" ]
 
 echo "== --uninstall"
 rm -rf "$w/pharo14"; cp -R "$H/pharo" "$w/pharo14"   # the downloaded Pharo 14, for --vm/--image below

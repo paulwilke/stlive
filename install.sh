@@ -42,6 +42,14 @@ resolve() { # the file $1 really is: symbolic links followed, an absolute path (
   d=$(cd -P "$(dirname "$f")" 2>/dev/null && pwd) || return 0
   echo "$d/$(basename "$f")"
 }
+installed_link() {
+  [ -f "$home/INSTALL.json" ] || return 0
+  /usr/bin/perl -MJSON::PP -0777 -ne 'print decode_json($_)->{bin_link} // ""' "$home/INSTALL.json"
+}
+remove_link() {
+  local link=$1
+  if [ -L "$link" ] && [ "$(readlink "$link")" = "$home/bin/stl" ]; then rm -f "$link"; fi
+}
 # What install.sh puts into the home (the uninstall removes exactly these).
 ours=(bin pharo control.image control.changes server-src vm build.st build.log serve-control.st start-control.sh
   control.log ctl.json start.lock proc pharo-local PharoDebug.log .next INSTALL.json RC.json)
@@ -49,8 +57,8 @@ ours=(bin pharo control.image control.changes server-src vm build.st build.log s
 if [ -n "$uninstall" ]; then
   [ -f "$home/INSTALL.json" ] || die "$home was not made by install.sh; not removing it"
   STL_HOME=$home "$home/bin/stl" ctl stop >/dev/null 2>&1 || true
-  link=$(sed -n 's/.*"bin_link":"\([^"]*\)".*/\1/p' "$home/INSTALL.json")
-  if [ -n "$link" ] && [ -L "$link" ] && [ "$(resolve "$link")" = "$(resolve "$home/bin/stl")" ]; then rm -f "$link"; fi
+  link=$(installed_link)
+  remove_link "$link"
   for e in "${ours[@]}"; do rm -rf "${home:?}/$e"; done
   rm -f "$home"/Pharo*.sources
   rmdir "$home" 2>/dev/null && echo "removed $home" || echo "removed stlive from $home (other files there are kept)"
@@ -148,12 +156,16 @@ rm -f "$home/RC.json"   # left by pre-release installations
 # 4. check: the control image starts and answers
 STL_HOME=$home "$home/bin/stl" ctl status >/dev/null 2>&1 || die "the control image does not start (see $home/control.log)"
 STL_HOME=$home "$home/bin/stl" ctl stop >/dev/null 2>&1 || true
+old_link=$(installed_link)
+link=$old_link
 if [ -n "$bindir" ]; then
-  mkdir -p "$bindir"; ln -sfn "$home/bin/stl" "$bindir/stlive"
+  link=$bindir/stlive
+  mkdir -p "$bindir"; ln -sfn "$home/bin/stl" "$link"
 fi
 { sed 's/}$//' "$here/VERSION"
   printf ',"launcher":%s,"pharo_vm":%s,"bin_link":%s,"installed":"%s"}\n' "$(json_string "$launcher")" "$(json_string "$vm")" \
-    "$(json_string "${bindir:+$bindir/stlive}")" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"; } > "$home/INSTALL.json"
+    "$(json_string "$link")" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"; } > "$home/INSTALL.json"
+[ "$old_link" = "$link" ] || remove_link "$old_link"
 
 echo "installed stlive $version into $home (launcher: $launcher)"
 [ "$home" = "$HOME/.stl" ] || echo "  this home is not the default: set STL_HOME=$home wherever stlive runs"

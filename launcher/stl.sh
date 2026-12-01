@@ -167,22 +167,18 @@ append_log() {
   fi
 }
 
-# stdout failed: as Rust's std, EBADF (e.g. opened read-only) is a sink, EPIPE kills by SIGPIPE, any other error is
-# println!'s panic (exit 101). The write is retried with perl, which tells the error.
+# Distinguish an unwritable descriptor from a closed or full pipe.
 sink=
 out_failed() { # TEXT
-  command -v perl >/dev/null || die_by PIPE 141
   perl -e '$SIG{PIPE} = "IGNORE"; defined(syswrite(STDOUT, $ARGV[0])) and exit 0; my $e = $! + 0;
     exit $e if $e == 9 || $e == 32;
-    print STDERR "\nthread '"'main'"' ($ARGV[1]) panicked at library/std/src/io/stdio.rs:1165:9:\n",
-      "failed printing to stdout: $! (os error $e)\n",
-      "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n";
-    exit 101' -- "$1" "$$"
+    print STDERR "stlive: cannot write to stdout: $!\n";
+    exit 1' -- "$1"
   case $? in
     0) ;;
     9) sink=1 ;;
     32) die_by PIPE 141 ;;
-    *) printf 'c\n' >&199 2>/dev/null; exit 101 ;;
+    *) printf 'c\n' >&199 2>/dev/null; exit 1 ;;
   esac
 }
 

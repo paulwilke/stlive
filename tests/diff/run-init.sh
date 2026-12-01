@@ -326,7 +326,7 @@ if [ -z "${RUNINIT_QUICK:-}" ]; then
   else no "real init: same output" "$(cat "$T/real.r.rc" "$T/real.l.rc"; diff "$T/real.r.out.n" "$T/real.l.out.n"; diff "$T/real.r.err.n" "$T/real.l.err.n")"; fi
   check "real init: exit 0" test "$(cat "$T/real.l.rc")" = 0
   check "real init: NeoJSON loaded (no warning)" test "$(grep -c -e 'loading NeoJSON' -e 'warning' "$T/real.l.err")" = 1
-  for f in config.json system-packages.txt prepare.st neojson.st; do
+  for f in config.json prepare.st neojson.st; do
     if d=$(diff <(sed "s#$hr#HOME#g" "$hr/$f") <(sed "s#$hl#HOME#g" "$hl/$f")); then ok "real init: same $f"
     else no "real init: same $f" "$(echo "$d" | head -12)"; cp "$hr/$f" "${TMPDIR:-/tmp}/runinit-$f.r"; cp "$hl/$f" "${TMPDIR:-/tmp}/runinit-$f.l"; fi
   done
@@ -340,6 +340,14 @@ if [ -z "${RUNINIT_QUICK:-}" ]; then
       started_homes+=("$sd|runi-real-$side")
       STLIVE_DIR=$sd NAME="real init ($side home): ping" both -i "runi-real-$side" ping
       STLIVE_DIR=$sd NAME="real init ($side home): installed hash" both -i "runi-real-$side" raw eval 'code=StLiveServer installedHash'
+      if [ "$side" = l ]; then
+        STLIVE_DIR=$sd _run l "$L" -i "runi-real-$side" package list --limit 1000000
+        check "real init: the installed work image lists its packages" \
+          jq -e '.ok and (.result.truncated | not) and any(.result.packages[]; .name == "StLive")' "$_tmp/l.out.raw"
+        check "real init: inventory matches the installed work image" diff \
+          <(LC_ALL=C sort "$h/system-packages.txt") \
+          <(jq -r '.result.packages[].name' "$_tmp/l.out.raw" | LC_ALL=C sort)
+      fi
       STLIVE_HOME=$h STLIVE_DIR=$sd NAME="real init ($side home): run" both run --eval "(NeoJSONWriter toString: #(1 2)) , ' ✓'"
       check "real init ($side home): NeoJSON works in a run" test "$(last_out l)" = "[1,2] ✓"
     else no "real init ($side home): start" "$(head -5 "$T/start.$side")"; fi

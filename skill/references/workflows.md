@@ -4,7 +4,7 @@ Sections: 1 Setup and instances · 2 Output, fields and exit codes · 3 Explorin
 
 ## 1 Setup and instances
 
-stlive 0.11.0 (macOS) is installed from a release archive with its `install.sh`: the CLI is `~/.stl/bin/stlive`, run by a control image in `~/.stl`. No Rust is needed. See the repository's docs/operations.md.
+stlive 0.11.0 (macOS) is installed from a release archive with its `install.sh`: the CLI is `~/.stl/bin/stlive`, run by a control image in `~/.stl`. Put `~/.stl/bin` ahead of `~/.cargo/bin` on PATH if upgrading from 0.10. Use `stlive --version` to confirm the CLI version. See the repository's docs/operations.md.
 
 ```sh
 stlive init                    # once per machine: Pharo 14 (or --pharo 13) and an image with the server, in ~/.stlive
@@ -22,7 +22,7 @@ stlive image info              # version, loaded packages, unsaved changes, sess
 
 ## 2 Output, fields and exit codes
 
-Request commands print JSON (`--pretty` formatted, `--text` readable). `run` prints the program's result; `changes watch` streams JSON lines; `--help` and `--version` print text. Piping into `head` is safe.
+Request commands print JSON (`--pretty` formatted, `--text` readable). `run` prints the program's result; `changes watch` streams JSON lines; `--help` and `--version` print text. Piping into `head` is safe. In 0.11, usage errors print one JSON line on stdout with `error.code: "usage"` and exit 2.
 
 **eval result**: `result.value` = `{class, print, ref}`; `print_truncated: true` with a `hint` when `print` was cut (default 120 characters; `--print-limit N` or `STLIVE_PRINT_LIMIT=N`). `--full` adds the whole printString as `result.text` (capped at 100,000). Transcript output and deprecation warnings arrive in `result.output.{transcript,deprecations}`, never in the value. `result.value_is_exception: true` plus a `warning`: the code answered an exception object instead of signalling it.
 

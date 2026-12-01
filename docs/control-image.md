@@ -3,12 +3,10 @@
 How the commands of stlive are implemented in the control image (`smalltalk/src/StLiveControl`), and what to watch
 out for when changing them. For the overall picture see [architecture](architecture.md#developing-stlive).
 
-**The output is a contract.** stdout, stderr, exit codes, the call log (`--log`), `--pretty` and `--text` equal
-those of the Rust CLI 0.10.0 byte for byte; the differential tests in `tests/diff/` check this against the Rust CLI
-built by `tools/build-reference.sh`. The only accepted difference is the text of a *usage* error (clap printed
-prose to stderr; the control image prints a JSON line with code `usage`; both exit 2). Its source is still in the
-git history (`git show c9a681d:src/main.rs`, also `testrun.rs`, `init.rs`, `save.rs`, `platform.rs`) and is the
-best explanation of a behaviour that looks odd.
+The CLI exposes structured results, shell exit codes and a call log. The suites in
+`tests/diff/` compare command behavior with the Rust reference built by `tools/build-reference.sh`
+and test intentional changes directly. See the [changelog](../CHANGELOG.md) for user-visible differences.
+The Rust implementation is available in Git history (`git show c9a681d:src/main.rs`).
 
 ## How a command line runs
 

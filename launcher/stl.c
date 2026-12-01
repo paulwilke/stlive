@@ -12,8 +12,7 @@
  * A command that sent 'h' handles SIGINT/SIGTERM itself (`test run --fresh`, as the Rust CLI does): they are
  * forwarded as 'C<n>' and the launcher keeps printing until the image's exit code; further SIGINT/SIGTERM are ignored.
  * From the 'h' on they are caught even when they were ignored on entry (a background job of a script), as Rust's
- * signal_hook does. Output errors as Rust's std: EBADF is a sink, EPIPE dies from SIGPIPE, any other error is the
- * println! panic (exit 101). Without a working directory (removed) an empty 'd' record is sent.
+ * signal_hook does. EBADF is a sink, EPIPE dies from SIGPIPE, and other output errors exit 1. Without a working directory (removed) an empty 'd' record is sent.
  *
  * Files named on the command line are opened here, in the caller's process and cwd (so /dev/stdin, /dev/fd/N,
  * <(...) and FIFOs work, and only this process waits): 'r<hex path>' asks for a file's bytes (answer '<count>' LF
@@ -34,10 +33,6 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #include <arpa/inet.h>
-#include <pthread.h>
-#if defined(__linux__)
-#include <sys/syscall.h>
-#endif
 
 extern char **environ;
 static volatile sig_atomic_t got_signal = 0;
@@ -122,35 +117,15 @@ static void check_signal(void) {
     die_by_signal(sig);
 }
 
-/* The OS thread id that Rust's panic message shows ("thread 'main' (<tid>) panicked at ..."). */
-static unsigned long long os_thread_id(void) {
-#if defined(__APPLE__)
-    uint64_t t = 0;
-    pthread_threadid_np(NULL, &t);
-    return (unsigned long long)t;
-#elif defined(__linux__)
-    return (unsigned long long)syscall(SYS_gettid);
-#else
-    return (unsigned long long)getpid();
-#endif
-}
-
 /* Our own output: unbuffered writes through write_out, so a closed reader or a signal is seen at once. */
 static void out(int fd, const char *p, size_t n) {
     if (write_out(fd, p, n) < 0) {
         int e = errno;
         if (e == EPIPE) die_by_signal(SIGPIPE); /* the reader is gone (e.g. `| head`): Rust dies from SIGPIPE */
         if (e != EBADF) {
-            /* println!/eprintln! panic on any other error (e.g. EAGAIN on a non-blocking pipe): message, exit 101,
-             * no call log line */
-            char m[600];
-            int k = snprintf(m, sizeof m,
-                "\nthread 'main' (%llu) panicked at library/std/src/io/stdio.rs:1165:9:\n"
-                "failed printing to %s: %s (os error %d)\n"
-                "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n",
-                os_thread_id(), fd == 1 ? "stdout" : "stderr", strerror(e), e);
-            if (k > 0) write_all(2, m, (size_t)k < sizeof m ? (size_t)k : sizeof m - 1);
-            cancel_and_exit(101, NULL);
+            char message[256];
+            snprintf(message, sizeof message, "cannot write to %s: %s", fd == 1 ? "stdout" : "stderr", strerror(e));
+            cancel_and_exit(1, message);
         }
         /* EBADF (e.g. stdout opened read-only): Rust's std treats it as a sink; the command goes on */
     }

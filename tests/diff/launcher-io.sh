@@ -4,7 +4,7 @@
 #   2  a call log that is a FIFO without a reader: SIGINT/SIGTERM still end the launcher
 #   3  stdout blocked on a full pipe: SIGINT ends the launcher at once (not SIGPIPE later)
 #   4  no working directory (removed): --version, --help, absolute and relative state dirs as Rust
-#   5  stdout that cannot be written: EBADF is a sink, EAGAIN is println!'s panic (exit 101)
+#   5  stdout that cannot be written: EBADF is a sink, a full non-blocking pipe reports an output error
 #   6  Ctrl-C during stop / image clone: the control image does not go on with the side effects
 #   7  stl.sh sends the caller's environment (LC_ALL, SHLVL, exported functions)
 #   FIX2L_SLOW=0 skips the cases that start Pharo for `run` or a fresh test run.
@@ -128,11 +128,19 @@ for chunk in (4096, 1):
     try:
         while True: os.write(w, b"x" * chunk)
     except BlockingIOError: pass
-p = subprocess.run(sys.argv[1:], stdin=subprocess.DEVNULL, stdout=w, stderr=subprocess.PIPE)
+p = subprocess.run(sys.argv[1:], stdin=subprocess.DEVNULL, stdout=w, stderr=subprocess.PIPE, timeout=10)
 sys.stderr.buffer.write(p.stderr); sys.exit(p.returncode)
 EOF
 }
-sh3 "stdout full and non-blocking: println! panic, exit 101, no log line" 'fullpipe $X --log "$LOG" --state-dir "$W/abs" ping'
+for X in "$L" "$B"; do
+  LOG=$_tmp/fullpipe.log
+  rm -f "$LOG"
+  fullpipe "$X" --log "$LOG" --state-dir "$W/abs" ping 2>"$_tmp/fullpipe.err"
+  rc=$?
+  check "full non-blocking stdout fails ($(basename "$X"))" [ "$rc" = 1 ]
+  check "full non-blocking stdout has a diagnostic ($(basename "$X"))" grep -q 'cannot write to stdout' "$_tmp/fullpipe.err"
+  check "full non-blocking stdout writes no call log ($(basename "$X"))" [ ! -s "$LOG" ]
+done
 
 # ------------------------------------------------------------------ 2: call log FIFO without a reader
 echo "== launcher-2: --log is a FIFO without a reader"
@@ -209,20 +217,28 @@ fixture() { # DIR NAME TEST-BODY
   printf "Class {\n\t#name : 'BaselineOf%s',\n\t#superclass : 'BaselineOf',\n\t#package : 'BaselineOf%s'\n}\n\n{ #category : 'baselines' }\nBaselineOf%s >> baseline: spec [\n\t<baseline>\n\tspec for: #common do: [ spec package: '%s-Tests' ]\n]\n" "$2" "$2" "$2" "$2" >"$1/BaselineOf$2/BaselineOf$2.class.st"
   printf "Class {\n\t#name : '%sTest',\n\t#superclass : 'TestCase',\n\t#package : '%s-Tests'\n}\n\n{ #category : 'x' }\n%sTest >> testIt [\n\t%s\n]\n" "$2" "$2" "$2" "$3" >"$1/$2-Tests/$2Test.class.st"
 }
-fixture "$W/f2hang" F2Hang "(Delay forSeconds: 30) wait"
-# fresh_ign TAG PROGRAM SIGNAL: a fresh run with SIGINT and SIGTERM ignored on entry; SIGNAL once the image answers
+marker=$W/f2hang-started
+fixture "$W/f2hang" F2Hang "'$marker' asFileReference ensureCreateFile. (Delay forSeconds: 30) wait"
+# Signal only after the test starts, including on slower CI workers.
 fresh_ign() {
   local tag=$1 prog=$2 sig=$3 dir=$W/fs-$1 i pid i_
+  rm -f "$marker"
   rm -rf "$dir"; mkdir -p "$dir"
   $PY -c 'import os, signal, sys; signal.signal(signal.SIGINT, signal.SIG_IGN); signal.signal(signal.SIGTERM, signal.SIG_IGN); os.execvp(sys.argv[1], sys.argv[1:])' \
     "$prog" --state-dir "$dir" --log "$_tmp/$tag.log" test run --fresh --load F2Hang --repository "tonel://$W/f2hang" --timeout 60000 \
     >"$_tmp/$tag.out" 2>"$_tmp/$tag.err" </dev/null &
   pid=$!
   for i in $(seq 1 900); do
-    i_=$(temporaries "$dir"); [ -n "$i_" ] && "$R" --state-dir "$dir" -i "$i_" ping >/dev/null 2>&1 && break; sleep 0.1
+    [ -f "$marker" ] && break
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 0.1
   done
-  sleep 3
-  kill -"$sig" "$pid"
+  if [ -f "$marker" ]; then
+    kill -"$sig" "$pid"
+  else
+    no "fresh run reached the test before SIG$sig ($tag)" "$(cat "$_tmp/$tag.err")"
+    kill -9 "$pid" 2>/dev/null
+  fi
   for i in $(seq 1 300); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
   if kill -0 "$pid" 2>/dev/null; then echo hung >"$_tmp/$tag.rc"; kill -9 "$pid"; wait "$pid" 2>/dev/null
   else wait "$pid"; echo $? >"$_tmp/$tag.rc"; fi

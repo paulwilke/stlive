@@ -1,10 +1,10 @@
 # Changelog
 
 ## 0.11.0 – stlive in Pharo
-The Rust CLI is replaced by a reimplementation written entirely in Pharo Smalltalk. Commands, options and output stay the same; what changes is how stlive is installed and what runs on your machine.
+The Rust CLI is replaced by a reimplementation written entirely in Pharo Smalltalk. The day-to-day commands continue to work with existing templates and projects.
 
 **What changes for users**
-- **Install from a release archive.** Download `stlive-0.11.0-macos.tar.gz` from the [GitHub release](https://github.com/paulwilke/stlive/releases), unpack it and run `./install.sh`. It downloads Pharo 14 into `~/.stl/pharo` (or uses a local one with `--vm VM --image IMG`), builds the control image (about a minute) and installs `~/.stl/bin/stlive`. `--bin DIR` also links `DIR/stlive` (a foreign `stlive` there is never replaced); `--uninstall` removes only what it installed; `STL_HOME=/path` installs elsewhere. Running it again updates in place, and an interrupted update leaves the old installation working. Put `~/.stl/bin` on your PATH.
+- **Install from a release archive.** Download `stlive-0.11.0-macos.tar.gz` from the [GitHub release](https://github.com/paulwilke/stlive/releases), unpack it and run `./install.sh`. It downloads Pharo 14 into `~/.stl/pharo` (or uses a local one with `--vm VM --image IMG`), builds the control image (about a minute) and installs `~/.stl/bin/stlive`. `--bin DIR` also links `DIR/stlive` (a foreign `stlive` there is never replaced); `--uninstall` removes only what it installed; `STL_HOME=/path` installs elsewhere. Running it again updates in place, and a failed image build leaves the old installation working. Put `~/.stl/bin` on your PATH.
 - **No Rust toolchain needed.** The installer needs bash, perl (`/usr/bin/perl`), curl and unzip. A C compiler is used only when the bundled universal launcher does not run.
 - **A control image in `~/.stl`** (`STL_HOME`). `stlive` is a small C launcher (with a bash fallback) that passes each command over loopback TCP, authenticated with a token in `~/.stl/ctl.json` (umask 077), to one long-running Pharo 14 image. That image runs every command and talks to your work images as before. The first command starts it (about 0.2 s); it uses about 240 MB RAM while it runs. `stlive ctl status` shows it, `stlive ctl stop` stops it; its log is `~/.stl/control.log`.
 - **Work images are unchanged.** Templates in `~/.stlive`, project `.stlive` directories, `stlive init`, Pharo 13 and 14 work images and the server protocol are those of 0.10.0. Work images still listen on 127.0.0.1 without authentication; the token protects only the control image.
@@ -12,10 +12,12 @@ The Rust CLI is replaced by a reimplementation written entirely in Pharo Smallta
 - **Upgrading from 0.10.0**: install, then put `~/.stl/bin` before `~/.cargo/bin` on your PATH or run `cargo uninstall stlive`. Existing homes and project directories keep working; no new `init` is needed.
 
 **Compatibility**
-- Output is byte-identical to the Rust CLI 0.10.0 with the fixes below: stdout, stderr, exit codes, `--pretty`, `--text`, `--log` lines, the files written and their modes. Checked by 17 differential suites (about 1,950 checks) against the Rust binary on Pharo 13 and 14, and in a benchmark against 0.10.0, where 0 of 830 outputs differed.
-- Known differences, all intentional:
+- The differential suites compare the two CLIs on Pharo 13 and 14. They cover command results, exit codes, call logs, and state files. The end-to-end suites exercise the installed CLI.
+- Changes to CLI behavior:
   - Usage errors print one JSON line with `code: "usage"` on stdout. The Rust CLI printed text on stderr. Both exit 2.
   - Environment variables whose value is not valid UTF-8 are not passed to child processes.
+  - A full non-blocking output pipe reports a write error and exits 1.
+  - Very large valid `run --timeout` values work without an overflow panic.
   - `--version` prints `stlive 0.11.0`.
 
 **Speed**: as 0.10.0. Light commands (`ping`, `eval`, `status`, `method show`, `changes list`, `test list`) take 0.1–0.2 ms more for the hop through the control image. `run --eval` takes 343 ms against 346 ms (Pharo 14); `start` and `stop` together 721 ms against 755 ms.

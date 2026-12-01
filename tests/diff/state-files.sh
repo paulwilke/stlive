@@ -130,20 +130,17 @@ check "prune: the same entries are left (Rust removes the link to a folder, keep
 
 # ------------------------------------------------------------------ commands-7 / run, commands-2 / run, commands-6 / clone
 if [ "$SLOW" = 1 ]; then
-echo "== run: the VM's environment; --timeout so large that Instant overflows (Rust panics, exit 101)"
+echo "== run: the VM's environment and large --timeout values"
 mkdir -p "$W/r7r" "$W/r7l"
 (cd "$W/r7r" && OLDPWD=/usr _run r "$R" --state-dir sd run --eval "Smalltalk os environment at: 'OLDPWD' ifAbsent: ['none']")
 (cd "$W/r7l" && OLDPWD=/usr _run l "$L" --state-dir sd run --eval "Smalltalk os environment at: 'OLDPWD' ifAbsent: ['none']")
 check "run: OLDPWD reaches the program ($(cat "$_tmp/l.out"))" [ "$(cat "$_tmp/r.out")" = "/usr" -a "$(cat "$_tmp/l.out")" = "/usr" ]
 for to in 9223372036854775807 18446744073709551615; do
-  rm -rf "$W/r7r/sd" "$W/r7l/sd" "$W/r7r/c.log" "$W/r7l/c.log"
-  both_in "$W/r7r" "$W/r7l" "run --timeout $to: the panic (exit 101)" --log c.log --state-dir sd run --eval 1 --timeout "$to"
-  check "run --timeout $to: the work directory is left, as in Rust" [ "$(listing "$W/r7r/sd" | sed -E 's/run-[0-9]+-[0-9]+/run-P-T/' | grep -c run-P-T)" -ge 1 -a "$(listing "$W/r7l/sd" | sed -E 's/run-[0-9]+-[0-9]+/run-P-T/' | grep -c run-P-T)" -ge 1 ]
-  check "run --timeout $to: nothing logged, as in Rust" [ ! -e "$W/r7r/c.log" -a ! -e "$W/r7l/c.log" ]
+  dir="$W/r7l/timeout-$to"
+  _run l "$L" --state-dir "$dir" run --eval 1 --timeout "$to"
+  check "run --timeout $to: executes and exits 0" [ "$(cat "$_tmp/l.rc")" = 0 -a "$(last_out l)" = 1 ]
+  check "run --timeout $to: no temporary run directory remains" [ -d "$dir" -a -z "$(find "$dir" -name 'run-*' -print)" ]
 done
-rm -rf "$W/r7r/sd" "$W/r7l/sd"
-both_in "$W/r7r" "$W/r7l" "run --timeout 9000000000000000000: no overflow, runs" --state-dir sd run --eval 1 --timeout 9000000000000000000
-sleep 3   # the VMs left running by the panics end by themselves (eval 1, then quit)
 
 echo "== image clone: fs::copy's errors for the source"
 start_rust_instance fix2-cmds-c1

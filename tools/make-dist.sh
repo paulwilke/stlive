@@ -4,7 +4,7 @@
 # --vm/--image) and builds the control image.
 # Contents: install.sh, VERSION, README.md, LICENSE, THIRD-PARTY-NOTICES, bin/stl (the C launcher; on macOS for arm64
 # and x86_64), bin/stl.sh, share/src (StLiveControl, Tonel), share/server-src (the StLive server sources),
-# share/launcher (build scripts).
+# share/launcher (build scripts), docs/ and skill/.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 src=$here/smalltalk/src
@@ -35,10 +35,28 @@ fi
 cp "$here/launcher/stl.sh" "$d/bin/stl.sh"
 cp "$here/launcher/stl.c" "$here/launcher/build-image.sh" "$here/launcher/start-control.sh" "$d/share/launcher/"
 cp "$here/install.sh" "$d/install.sh"
-cp "$here/README.md" "$here/LICENSE" "$here/THIRD-PARTY-NOTICES" "$d/"
+cp "$here/README.md" "$here/CHANGELOG.md" "$here/LICENSE" "$here/THIRD-PARTY-NOTICES" "$d/"
+mkdir -p "$d/docs" "$d/skill/references"
+cp "$here/docs/"*.md "$d/docs/"
+cp "$here/skill/SKILL.md" "$d/skill/"
+cp "$here/skill/references/"*.md "$d/skill/references/"
 chmod 755 "$d/install.sh" "$d/bin/stl" "$d/bin/stl.sh" "$d/share/launcher/build-image.sh" "$d/share/launcher/start-control.sh"
 commit=$(git -C "$here" rev-parse --short HEAD 2>/dev/null || echo unknown)
 printf '{"version":"%s","os":"%s","commit":"%s","built":"%s"}\n' \
   "$version" "$os" "$commit" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$d/VERSION"
-tar -C "$stage" -czf "$out/$name.tar.gz" "$name"
+python3 -I - "$d" "$out/$name.tar.gz" <<'PYTHON'
+import pathlib
+import sys
+import tarfile
+
+directory, archive = map(pathlib.Path, sys.argv[1:])
+
+def normalize_owner(entry):
+    entry.uid = entry.gid = 0
+    entry.uname = entry.gname = "root"
+    return entry
+
+with tarfile.open(archive, "w:gz") as output:
+    output.add(directory, arcname=directory.name, filter=normalize_owner)
+PYTHON
 echo "$out/$name.tar.gz"

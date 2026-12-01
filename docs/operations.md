@@ -15,7 +15,7 @@ stlive 0.11.0 is installed from a release archive; it needs no Rust toolchain. O
 | `--uninstall` | Stop the control image and remove only what `install.sh` installed; `~/.stlive` and project `.stlive` directories are untouched |
 | `STL_HOME=/path ./install.sh` | Install elsewhere; set `STL_HOME` to the same path when you run `stlive` |
 
-Running `install.sh` of a newer archive updates the installation in place. An interrupted update leaves the old installation working.
+Running `install.sh` of a newer archive updates the installation in place. A failed or interrupted control-image build leaves the previous installation in place.
 
 **Upgrading from 0.10.0.** Install as above. If the Rust `stlive` is still installed, put `~/.stl/bin` before `~/.cargo/bin` on your PATH, or remove it with `cargo uninstall stlive`. Templates in `~/.stlive`, project `.stlive` directories and instances made by 0.10.0 keep working; there is no need to run `init` again.
 
@@ -124,7 +124,7 @@ Work images can be Pharo 13 or 14 on every supported platform; the control image
 
 ## Validation and known limitations
 
-The 0.11.0 CLI was checked against the Rust CLI 0.10.0 with 17 differential suites (about 1,950 checks) on Pharo 13 and 14: stdout, stderr, exit codes, `--pretty`, `--text`, `--log` lines and files written agree byte for byte, apart from the differences listed in the [changelog](../CHANGELOG.md). Earlier changelogs record 203 headless E2E checks and 150 server SUnit tests (0.8.0) and 19 GUI checks (0.7.0). These are recorded results, not a promise that every combination is tested on every commit. See [CHANGELOG.md](../CHANGELOG.md) for scope.
+GitHub Actions runs installation and end-to-end tests on macOS and compares command behavior with the Rust reference using Pharo 13 and 14 work images. See the [changelog](../CHANGELOG.md) for user-visible changes and historical test results.
 
 - No single-stepping yet; resume, restart, return and rerun are available.
 - Direct VM stdout/stderr writes are not captured in live evaluation results; Transcript is captured.

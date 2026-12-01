@@ -48,7 +48,6 @@ StlCmdRun >> run [
 		image := self copyTemplateImage: template image.
 		StlFiles writeText: StlHome runSt to: dir / 'run.st'.
 		child := self startVm: template vm image: image.
-		self checkDeadline: child.
 		[ code := self waitFor: child ] ifCurtailed: [ child cancel ] ].
 	self report: code
 ]
@@ -159,16 +158,6 @@ StlCmdRun >> startVm: aVm image: anImage [
 StlCmdRun >> imageArgument: anImage [
 	"The image path as Rust passes it: inside the work directory as the state directory was given."
 	^ StlCommandLine join: dirString with: anImage asFileReference basename
-]
-
-{ #category : 'vm' }
-StlCmdRun >> checkDeadline: aChild [
-	"`Instant::now() + Duration::from_secs(timeout)` after the spawn: the Instant's seconds (an i64) overflow for a
-	huge timeout, and Rust panics. The VM keeps running and the work directory stays, as there."
-	timeout < (1 bitShift: 62) ifTrue: [ ^ self ].
-	timeout + StlPosix monotonicSeconds > 16r7FFFFFFFFFFFFFFF ifFalse: [ ^ self ].
-	aChild abandon.
-	StlLifecycle panic: 'overflow when adding duration to instant' at: 'library/std/src/time.rs:430:33' cli: cli
 ]
 
 { #category : 'vm' }
