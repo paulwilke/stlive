@@ -103,7 +103,9 @@ for i in $(seq 10); do (STL_HOME=$H3 $L ctl status > "$tmp/race.$i" 2>&1; echo $
 okc=$(grep -l '"ok":true' "$tmp"/race.* | wc -l | tr -d ' ')
 imgs=$(pgrep -f "$H3/control.image" | wc -l | tr -d ' ')
 check "10 launchers start one control image ($okc ok, $imgs images)" [ "$okc" = 10 -a "$imgs" = 1 ]
-STL_HOME=$H3 $L ctl stop >/dev/null; sleep 0.5
+[ "$imgs" = 1 ] || { ps -ww -o pid,ppid,etime,args -p "$(pgrep -d, -f "$H3/control.image")"; tail -n 20 "$H3/control.log"; cat "$tmp"/race.*; } 2>&1 | sed 's/^/     /'
+STL_HOME=$H3 $L ctl stop >/dev/null
+for _ in $(seq 1 50); do pgrep -f "$H3/control.image" >/dev/null || break; sleep 0.1; done   # a loaded machine may take a moment to end it
 check "ctl stop when nothing runs does not start one" [ "$(STL_HOME=$H3 $L ctl stop | json 'd["result"]["running"]')" = False -a "$(pgrep -f "$H3/control.image" | wc -l | tr -d ' ')" = 0 ]
 
 # --- authentication ----------------------------------------------------------------------------------------------
