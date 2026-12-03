@@ -118,7 +118,7 @@ done
 NAME="init: --image is a directory" both_in "export STLIVE_HOME='$T/h4' FPOUT=/dev/null" init --vm "$F/vm" --image "$D"
 
 # --- version detection (52, 42) ------------------------------------------------------------------------------
-TPL=$HOME/.stlive/pharo; TVM=$TPL/pharo-vm/Pharo.app/Contents/MacOS/Pharo
+TPL=$HOME/.stlive/pharo; TVM=$(vm_in "$TPL")
 mkdir -p "$T/v"
 for kind in stderr utf8 env; do
   cat >"$T/v/vm-$kind" <<EOF
@@ -148,7 +148,7 @@ done
 
 # template config with trailing content: serde_json rejects it
 mkdir -p "$T/h5"
-printf '{"vm":"%s","image":"%s","pharo":14} x' "$HOME/.stlive/pharo14/pharo-vm/Pharo.app/Contents/MacOS/Pharo" "$HOME/.stlive/pharo14/stlive.image" >"$T/h5/config.json"
+printf '{"vm":"%s","image":"%s","pharo":14} x' "$(vm_in "$HOME/.stlive/pharo14")" "$HOME/.stlive/pharo14/stlive.image" >"$T/h5/config.json"
 NAME="template config with trailing content: not_initialized" both_in "export STLIVE_HOME='$T/h5'" run --eval 1
 # a pre-0.8 config (no pharo key) with relative paths: detected in the caller's cwd with the caller's environment
 mkdir -p "$T/w/img" "$T/h6"; cp -c "$TPL/stlive.image" "$T/w/img/stlive.image" 2>/dev/null || cp "$TPL/stlive.image" "$T/w/img/stlive.image"
@@ -164,8 +164,8 @@ check "template without pharo key, relative paths: same answer ($(tr '\n' ' ' <"
 "$L" -i fpf start >/dev/null
 P=$(cat "$STLIVE_DIR/fpf.pid")
 check "start: the VM is its own process group" test "$(ps -o pgid= -p "$P" | tr -d ' ')" = "$P"
-check "start: the VM has no control-image files" sh -c "! lsof -p $P 2>/dev/null | grep -q -E 'control\\.(changes|image)|\\.stl-home'"
-check "start: the VM's only TCP socket is its own listener" test "$(lsof -a -p "$P" -i TCP 2>/dev/null | tail -n +2 | wc -l | tr -d ' ')" = 1
+check "start: the VM has no control-image files" bash -c "! open_files $P | grep -q -E 'control\\.(changes|image)|\\.stl-home'"
+check "start: the VM's only TCP socket is its own listener" test "$(tcp_sockets "$P")" = 1
 "$L" -i fpf stop --force >/dev/null
 
 # --- copies do not block the control image (14, 43, 47, 67) -------------------------------------------------

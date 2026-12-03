@@ -13,12 +13,13 @@ jobs:
   # The control image against the Rust CLI 0.10.0 (built from the git history by tools/build-reference.sh), byte for
   # byte: tests/diff/run.sh, 17 suites. The Rust toolchain is needed only for that reference and the diff self-check.
   diff:
-    name: diff (Pharo ${{ matrix.pharo }})
+    name: diff (${{ matrix.os }}, Pharo ${{ matrix.pharo }})
     strategy:
       fail-fast: false
       matrix:
+        os: [macos-latest, ubuntu-latest]
         pharo: [13, 14]
-    runs-on: macos-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
@@ -64,7 +65,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: diff-pharo${{ matrix.pharo }}
+          name: diff-${{ matrix.os }}-pharo${{ matrix.pharo }}
           path: ${{ runner.temp }}/suites
           if-no-files-found: ignore
       - name: Logs on failure
@@ -74,12 +75,13 @@ jobs:
   # A release archive installed as a user would (Pharo 14 downloaded by install.sh), then `stlive init --pharo N`
   # into a fresh STLIVE_HOME and tests/e2e.sh against ~/.stl/bin/stlive.
   e2e:
-    name: e2e (Pharo ${{ matrix.pharo }})
+    name: e2e (${{ matrix.os }}, Pharo ${{ matrix.pharo }})
     strategy:
       fail-fast: false
       matrix:
+        os: [macos-latest, ubuntu-latest]
         pharo: [13, 14]
-    runs-on: macos-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -90,8 +92,8 @@ jobs:
       - name: install.sh from the archive
         run: |
           mkdir -p "$RUNNER_TEMP/unpack"
-          tar -xzf dist/stlive-*-macos.tar.gz -C "$RUNNER_TEMP/unpack"
-          "$RUNNER_TEMP"/unpack/stlive-*-macos/install.sh
+          tar -xzf dist/stlive-*.tar.gz -C "$RUNNER_TEMP/unpack"
+          "$RUNNER_TEMP"/unpack/stlive-*/install.sh
       # The work-image template download (VM + image, ~100 MB). The directory also holds neojson.image, which init
       # builds from the download; a cached one from older server scripts is dropped, so only NeoJSON is reloaded.
       - name: Cache the Pharo ${{ matrix.pharo }} download
@@ -108,7 +110,7 @@ jobs:
         run: ~/.stl/bin/stlive init --pharo ${{ matrix.pharo }}
       - name: tests/e2e.sh
         run: tests/e2e.sh
-      # tests/e2e-gui.sh opens real Pharo windows; the macOS runners have no reliable window session, so a failure
+      # tests/e2e-gui.sh opens real Pharo windows; the runners have no reliable window session, so a failure
       # there would say nothing about stlive. Run it locally.
       - name: Logs on failure
         if: failure()
@@ -118,12 +120,16 @@ jobs:
 
   # Installation scenarios of the archive: fresh (real Pharo download), update, interrupted update, --bin, --uninstall.
   install:
-    name: install
-    runs-on: macos-latest
+    name: install (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Release archive
         run: tools/make-dist.sh
       - name: tests/install-test.sh
-        run: tests/install-test.sh dist/stlive-*-macos.tar.gz
+        run: tests/install-test.sh dist/stlive-*.tar.gz

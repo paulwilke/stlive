@@ -7,15 +7,38 @@ permissions:
   contents: write
 
 jobs:
-  # The release archive of tag vX.Y.Z (tools/make-dist.sh X.Y.Z) in a DRAFT GitHub release: check it, then publish
-  # it by hand. The release notes are the CHANGELOG.md section of that version.
-  release:
-    runs-on: macos-latest
+  # The release archives of tag vX.Y.Z (tools/make-dist.sh X.Y.Z), one per platform: macOS (universal launcher),
+  # Linux x86_64 and Linux arm64 (statically linked launcher).
+  archive:
+    name: archive (${{ matrix.os }})
+    strategy:
+      matrix:
+        os: [macos-latest, ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Release archive
         run: tools/make-dist.sh "${GITHUB_REF_NAME#v}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archive-${{ matrix.os }}
+          path: dist/stlive-*.tar.gz
+          if-no-files-found: error
+
+  # All archives in a DRAFT GitHub release: check it, then publish it by hand. The release notes are the CHANGELOG.md
+  # section of that version.
+  release:
+    needs: archive
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: archive-*
+          path: dist
+          merge-multiple: true
       - name: Draft release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -23,5 +46,6 @@ jobs:
           version=${GITHUB_REF_NAME#v}
           awk -v v="$version" '/^## /{ if (on) exit; on = index($0, "## " v " ") == 1 || $0 == "## " v; next } on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           [ -s "$RUNNER_TEMP/notes.md" ] || echo "stlive $version" > "$RUNNER_TEMP/notes.md"
-          gh release create "$GITHUB_REF_NAME" "dist/stlive-$version-macos.tar.gz" \
+          ls dist/stlive-"$version"-*.tar.gz
+          gh release create "$GITHUB_REF_NAME" dist/stlive-"$version"-*.tar.gz \
             --draft --verify-tag --title "stlive $version" --notes-file "$RUNNER_TEMP/notes.md"

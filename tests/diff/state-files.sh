@@ -29,7 +29,7 @@ both_in() {
 # listing DIR: the entries below DIR (relative names, the target of each symlink), tmp-<pid> names normalised
 listing() { (cd "$1" && find . -mindepth 1 | sort | while read -r f; do if [ -L "$f" ]; then echo "$f -> $(readlink "$f")"; else echo "$f"; fi; done) | sed -E 's/\.tmp-[0-9]+/.tmp-P/'; }
 # modes DIR: name and ls-style mode of each entry (links not followed)
-modes() { (cd "$1" && for f in $(ls -A | sort); do echo "$f $(stat -f %Sp "$f" 2>/dev/null || stat -c %A "$f")"; done); }
+modes() { (cd "$1" && for f in $(ls -A | sort); do echo "$f $(stat_text "$f")"; done); }
 # perl (not sh) as a fake program: it keeps the environment it gets as it is
 PERL=/usr/bin/perl
 

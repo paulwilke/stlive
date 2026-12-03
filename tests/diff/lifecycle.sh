@@ -86,8 +86,8 @@ same_file() {
 $extra" python3 -I "$TESTS/norm.py" <"$fr" >"$_tmp/fr"
   NORM_EXTRA="$NORM_EXTRA
 $extra" python3 -I "$TESTS/norm.py" <"$fl" >"$_tmp/fl"
-  if cmp -s "$_tmp/fr" "$_tmp/fl" && [ "$(stat -f %Sp "$fr")" = "$(stat -f %Sp "$fl")" ]; then ok "$name"
-  else no "$name" "$(stat -f %Sp "$fr" "$fl" | tr '\n' ' '; diff "$_tmp/fr" "$_tmp/fl" | head -8)"; fi
+  if cmp -s "$_tmp/fr" "$_tmp/fl" && [ "$(stat_text "$fr")" = "$(stat_text "$fl")" ]; then ok "$name"
+  else no "$name" "$(stat_text "$fr" "$fl" | tr '\n' ' '; diff "$_tmp/fr" "$_tmp/fl" | head -8)"; fi
 }
 
 # same_listing NAME [DIR]: the same file names (and modes) in both state directories (or $W/DIR with @S)
@@ -221,7 +221,7 @@ same_file 'start: serve.st' a.serve.st
 same_file 'start: log' a.log
 same_listing 'start: state directory'
 check 'start: pid file holds the printed pid (stl)' [ "$(cat "$W/life-l/a.pid")" = "$(last_out l | json "d['result']['pid']")" ]
-check 'start: the stl VM runs in the caller directory' [ "$(lsof -a -p "$(cat "$W/life-l/a.pid")" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')" = "$W" ]
+check 'start: the stl VM runs in the caller directory' [ "$(cwd_of "$(cat "$W/life-l/a.pid")")" = "$W" ]
 check 'state-dirs.txt remembers the stl state dir' grep -qx "$W/life-l" "$STLIVE_HOME/state-dirs.txt"
 pair 'start: already running' -i a start
 pair 'start: already running --pretty' -i a start --pretty

@@ -6,13 +6,13 @@ ST Live is for developers and coding agents that work through a shell. The `stli
 
 ## Install and try it
 
-stlive 0.11.0 runs on **macOS**. Linux is planned but untested; Windows, which 0.10.0 supported for core commands, is not supported. See [platform support](docs/operations.md#platform-support).
+stlive runs on **macOS** and **Linux** (tested on x86_64; an arm64 archive is built but untested). Windows, which 0.10.0 supported for core commands, is not supported. See [platform support](docs/operations.md#platform-support).
 
-You need bash, perl (standard on macOS), and `curl` and `unzip` for the Pharo download. No Rust toolchain is needed, and no compiler unless the bundled launcher does not run on your Mac. Download `stlive-0.11.0-macos.tar.gz` from the [releases page](https://github.com/paulwilke/stlive/releases), then:
+You need bash, perl (`/usr/bin/perl`; standard on macOS and the usual Linux distributions), and `curl` and `unzip` for the Pharo download. No Rust toolchain is needed, and no compiler unless the bundled launcher does not run on your machine. Download the archive for your system from the [releases page](https://github.com/paulwilke/stlive/releases) (`stlive-VERSION-macos.tar.gz`, `stlive-VERSION-linux-x86_64.tar.gz` or `stlive-VERSION-linux-aarch64.tar.gz`), then:
 
 ```sh
-tar xzf stlive-0.11.0-macos.tar.gz
-cd stlive-0.11.0-macos
+tar xzf stlive-0.11.0-linux-x86_64.tar.gz   # or …-macos.tar.gz
+cd stlive-0.11.0-linux-x86_64
 ./install.sh
 export PATH="$HOME/.stl/bin:$PATH"   # add this to your shell profile
 stlive init

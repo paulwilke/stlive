@@ -14,7 +14,12 @@ if [ -n "${STL_TEMPLATE:-}" ]; then tmpl=$STL_TEMPLATE
 elif [ -f "$HOME/.stlive/pharo14/stlive.image" ]; then tmpl=$HOME/.stlive/pharo14
 else tmpl=$HOME/.stlive/pharo; ls "$tmpl"/Pharo14*.sources >/dev/null 2>&1 || tmpl=$HOME/.stlive/pharo14
 fi
-vm=${STL_VM:-$tmpl/pharo-vm/Pharo.app/Contents/MacOS/Pharo}
+vm=${STL_VM:-}
+if [ -z "$vm" ]; then   # the VM of the template: macOS app bundle or the Linux layout of get.pharo.org
+  for c in "$tmpl/pharo-vm/Pharo.app/Contents/MacOS/Pharo" "$tmpl/pharo-vm/pharo" "$tmpl/pharo-vm/lib/pharo"; do
+    [ -x "$c" ] && { vm=$c; break; }
+  done
+fi
 [ -f "$tmpl/stlive.image" ] || { echo "build-dev: no Pharo 14 template in $tmpl (run: stlive init --pharo 14, or set STL_TEMPLATE)" >&2; exit 1; }
 serversrc=$(mktemp -d "${TMPDIR:-/tmp}/stl-server-src.XXXXXX")
 trap 'rm -rf "$serversrc"' EXIT

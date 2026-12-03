@@ -101,7 +101,7 @@ mode_of_log() {
   sleep 0.7
   for _ in 1 2 3 4 5; do (umask 000; "$1" -i fr-none ping >/dev/null 2>&1); done
   wait $bg
-  stat -f %Lp "$f" 2>/dev/null || stat -c %a "$f"
+  stat_octal "$f"
 }
 mr=$(mode_of_log "$R" r); ml=$(mode_of_log "$L" l)
 check "call log of a waiting request keeps its own umask (rust $mr, stl $ml)" test "$mr" = 600 -a "$ml" = "$mr"
@@ -114,7 +114,7 @@ start_modes() {  # start_modes BIN TAG -> the modes of the instance's files
   loop=$!
   (umask 077; "$1" --state-dir "$sd" -i "$name" start >/dev/null 2>&1)
   touch "$T/stop-loop-$2"; wait $loop
-  for x in config.json log pid serve.st port.json; do printf '%s=%s ' "$x" "$(stat -f %Lp "$sd/$name.$x" 2>/dev/null)"; done
+  for x in config.json log pid serve.st port.json; do printf '%s=%s ' "$x" "$(stat_octal "$sd/$name.$x" 2>/dev/null)"; done
   "$R" --state-dir "$sd" -i "$name" stop --force >/dev/null 2>&1
 }
 sr=$(start_modes "$R" r); sl=$(start_modes "$L" l)

@@ -120,7 +120,16 @@ print("closed after %.2f s"%(time.time()-t))
 ' "$port" > "$tmp/dos" 2>&1
 rss1=$(ps -o rss= -p "$(ctlpid)")
 check "no token: big record refused, memory steady ($(cat "$tmp/dos"); RSS ${rss0}K -> ${rss1}K)" [ $((rss1 - rss0)) -lt 50000 ]
-printf 'STL1\0tWRONG\0aping\0\0' | nc 127.0.0.1 "$port" > "$tmp/wrong"
+# (python, not nc: nc is not everywhere, and its variants differ in what they do at the end of stdin)
+python3 -I -c '
+import socket,sys
+c=socket.create_connection(("127.0.0.1",int(sys.argv[1])),timeout=10); c.sendall(b"STL1\0tWRONG\0aping\0\0"); c.shutdown(socket.SHUT_WR)
+out=b""
+while True:
+    d=c.recv(65536)
+    if not d: break
+    out+=d
+sys.stdout.buffer.write(out)' "$port" > "$tmp/wrong" 2>/dev/null
 check "wrong token: exit 2, nothing run" grep -q '^x 2' "$tmp/wrong"
 
 # --- stale state file pointing at a foreign listener ---------------------------------------------------------------

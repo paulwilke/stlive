@@ -16,6 +16,10 @@ inst=$(echo unpack/*/install.sh); inst=$w/$inst
 H=$w/home
 snap() { ls -laR "$HOME/.stl" "$HOME/.stlive" 2>/dev/null | grep -v '^total' | grep -v ' \.\.$' | shasum; }
 before_homes=$(snap)
+vm_in() { # the VM binary of a get.pharo.org download in directory $1 (macOS app bundle or Linux layout)
+  local c; for c in "$1/pharo-vm/Pharo.app/Contents/MacOS/Pharo" "$1/pharo-vm/pharo" "$1/pharo-vm/lib/pharo"; do
+    [ -x "$c" ] && { echo "$c"; return 0; }; done; return 1
+}
 works() { STL_HOME=$1 "$1/bin/stlive" --version >/dev/null 2>&1 && STL_HOME=$1 "$1/bin/stl" ctl status >/dev/null 2>&1; }
 
 echo "== release archive contents and ownership"
@@ -58,7 +62,7 @@ STL_HOME=$H "$H/bin/stl" ctl status >/dev/null 2>&1   # a running control image,
 before=$(shasum "$H/control.image" | cut -c1-40)
 # The build is made to hang deterministically: a wrapper VM runs the real one, except for the build step, where it
 # records its pid and waits until it is killed (a real build may finish before any test could interrupt it).
-rv=$(echo "$H"/pharo/pharo-vm/Pharo.app/Contents/MacOS/Pharo)
+rv=$(vm_in "$H/pharo")
 rm -f "$w/build-vm.pid"
 printf '#!/bin/bash\ncase " $* " in *"/.next/control.image st "*) echo $$ > "%s"; exec sleep 600 ;; esac\nexec "%s" "$@"\n' \
   "$w/build-vm.pid" "$rv" > "$w/hangvm"; chmod 755 "$w/hangvm"
@@ -104,7 +108,7 @@ check "install refuses a home with other files" [ $rc != 0 ]
 check "the other files are untouched" [ "$(cat "$F/notes.txt")" = mine ]
 E=$w/empty; mkdir -p "$E"
 P14=${PHARO14:-$w/pharo14}   # a local Pharo 14 (no second download)
-STL_HOME=$E "$inst" --vm "$P14/pharo-vm/Pharo.app/Contents/MacOS/Pharo" --image "$P14/Pharo.image" >/dev/null 2>&1
+STL_HOME=$E "$inst" --vm "$(vm_in "$P14")" --image "$P14/Pharo.image" >/dev/null 2>&1
 check "install with --vm/--image" works "$E"
 echo mine > "$E/later.txt"
 STL_HOME=$E "$inst" --uninstall >/dev/null 2>&1

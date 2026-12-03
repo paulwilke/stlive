@@ -84,13 +84,13 @@ Pharo's default error handler for processes without their own (`ErrorHandler def
 Directories: `STL_HOME` holds the control image (default `~/.stl`). `STLIVE_HOME` holds the work-image template (VM, image, sources; default `~/.stlive`, or `STLIVE_DIR` when only that is set), `STLIVE_DIR`/`--state-dir` the instances (default `./.stlive`).
 
 ## Developing stlive
-Everything runs on macOS from a checkout; a Pharo 14 template made by `stlive init` is the base of the development control image (`~/.stlive/pharo14`, or `~/.stlive/pharo` when Pharo 14 is the default; `STL_TEMPLATE` chooses another).
+Everything runs on macOS and Linux from a checkout; a Pharo 14 template made by `stlive init` is the base of the development control image (`~/.stlive/pharo14`, or `~/.stlive/pharo` when Pharo 14 is the default; `STL_TEMPLATE` chooses another).
 
 - **Development control image** (details of the code in [Inside the control image](control-image.md)): `tools/build-dev.sh` builds `smalltalk/src` (StLiveControl plus the server sources) into `.stl-home/` and compiles `launcher/stl`. Use it as `STL_HOME=$PWD/.stl-home launcher/stl ...`; run the script again after changing the sources.
 - **Differential tests:** the suites compare command output, exit codes and state with the Rust reference, and check new behavior directly. `tools/build-reference.sh` builds that Rust CLI from the git history into `ref/stlive-rust` (needs cargo); `tests/diff/run.sh [LABEL] [PHARO]` then runs the 17 suites in `tests/diff/` against both (work images in `.stlive-test/`, templates from `STLIVE_HOME`, default `~/.stlive`). An intended change of output therefore needs a matching change in the suites and an entry in the changelog.
 - **End-to-end:** `tests/e2e.sh [STLIVE]` (default `~/.stl/bin/stlive`, needs jq) and `tests/e2e-gui.sh` against an installed stlive.
-- **Release archive:** `tools/make-dist.sh [VERSION]` writes `dist/stlive-VERSION-macos.tar.gz` (VERSION is the one in `StlHelp`; a different one is refused, so a tag must match it) (needs `cc` and `python3`); `tests/install-test.sh ARCHIVE` installs it into temporary homes (fresh, update, interrupted update, `--bin`, `--uninstall`).
-- **Release:** pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`, which builds the archive and creates a draft GitHub release with it; CI (`ci.yml`) runs the differential, end-to-end and install tests on Pharo 13 and 14.
+- **Release archive:** `tools/make-dist.sh [VERSION]` writes `dist/stlive-VERSION-OS.tar.gz` (`macos`, `linux-x86_64`, `linux-aarch64`) (VERSION is the one in `StlHelp`; a different one is refused, so a tag must match it) (needs `cc` and `python3`); `tests/install-test.sh ARCHIVE` installs it into temporary homes (fresh, update, interrupted update, `--bin`, `--uninstall`).
+- **Release:** pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`, which builds the archives (macOS, Linux x86_64, Linux arm64) and creates a draft GitHub release with them; CI (`ci.yml`) runs the differential, end-to-end and install tests on macOS and Linux, on Pharo 13 and 14.
 - `scripts/gen-reference.sh` regenerates the [command reference](commands.md) from the help of the stlive on PATH (or `STLIVE_BIN`).
 
 ## GUI mode and the UI process

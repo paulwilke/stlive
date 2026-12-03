@@ -4,7 +4,7 @@
 
 ## Installation
 
-stlive 0.11.0 is installed from a release archive; it needs no Rust toolchain. On macOS you need bash, perl (`/usr/bin/perl`), and `curl` and `unzip` for the Pharo download. Download `stlive-0.11.0-macos.tar.gz` from the [releases page](https://github.com/paulwilke/stlive/releases), unpack it and run `./install.sh` in the unpacked directory.
+stlive 0.11.0 is installed from a release archive; it needs no Rust toolchain. On macOS and Linux you need bash, perl (`/usr/bin/perl`), and `curl` and `unzip` for the Pharo download. Download the archive for your system (`stlive-VERSION-macos.tar.gz`, `stlive-VERSION-linux-x86_64.tar.gz`, `stlive-VERSION-linux-aarch64.tar.gz`) from the [releases page](https://github.com/paulwilke/stlive/releases), unpack it and run `./install.sh` in the unpacked directory.
 
 `install.sh` downloads Pharo 14 from get.pharo.org into `~/.stl/pharo`, builds the control image (about a minute) and installs `~/.stl/bin/stlive`. A C compiler is used only when the bundled launcher does not run on your machine. Then put `~/.stl/bin` on your PATH and run `stlive init` once if you have no template yet.
 
@@ -117,14 +117,14 @@ One binary supports **Pharo 13 and Pharo 14**. `stlive init` installs 14 by defa
 | Platform | Status in 0.11.0 | Notes |
 |---|---|---|
 | macOS | Supported (developed and tested on arm64; the bundled launcher is a universal binary) | Main development platform; headless and Spec2/Morphic GUI workflows |
-| Linux | Planned, untested | 0.10.0 recorded headless E2E runs on Linux x86-64; the 0.11.0 installer and launcher have not been tried there |
+| Linux | Supported (tested on x86_64; the bundled launcher is statically linked, so it does not depend on the distribution's glibc) | Installer, headless end-to-end and differential suites run on Linux; the GUI suite was run locally under Wayland |
 | Windows | Not supported | 0.10.0 ran core commands on Windows 11; 0.11.0 does not. Use 0.10.0 there |
 
 Work images can be Pharo 13 or 14 on every supported platform; the control image is always Pharo 14. Automatic download depends on an upstream Pharo VM for your OS/architecture.
 
 ## Validation and known limitations
 
-GitHub Actions runs installation and end-to-end tests on macOS and compares command behavior with the Rust reference using Pharo 13 and 14 work images. See the [changelog](../CHANGELOG.md) for user-visible changes and historical test results.
+GitHub Actions runs installation and end-to-end tests on macOS and Linux and compares command behavior with the Rust reference using Pharo 13 and 14 work images. See the [changelog](../CHANGELOG.md) for user-visible changes and historical test results.
 
 - No single-stepping yet; resume, restart, return and rerun are available.
 - Direct VM stdout/stderr writes are not captured in live evaluation results; Transcript is captured.

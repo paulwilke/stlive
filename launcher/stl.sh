@@ -81,8 +81,9 @@ trap 'on_signal HUP 1' HUP
 # (perl) and ignores them itself until the 'h'. One command substitution: umask, the traps, the exported functions.
 info=$(umask; trap -p INT TERM; declare -F; [ -e "$state" ] && { printf 'M'; file_mode; })
 if [ -z "$_stl_ign" ]; then
-  case $info in *SIGINT*) ;; *) _stl_ign="INT " ;; esac
-  case $info in *SIGTERM*) ;; *) _stl_ign="${_stl_ign}TERM " ;; esac
+  # our own handler, not just the name: bash 5 lists a signal ignored on entry as `trap -- '' SIGINT` (3.2 omits it)
+  case $info in *"on_signal INT"*) ;; *) _stl_ign="INT " ;; esac
+  case $info in *"on_signal TERM"*) ;; *) _stl_ign="${_stl_ign}TERM " ;; esac
   if [ -n "$_stl_ign" ] && command -v perl >/dev/null; then
     _STL_SH_IGN=$_stl_ign _STL_SH_U=$_stl_u _STL_SH_LC=$_stl_lc _STL_SH_SHLVL=$_stl_shlvl \
       exec perl -e '$SIG{INT} = $SIG{TERM} = "DEFAULT"; exec { $ARGV[0] } @ARGV or exit 3' "$BASH" "$0" "$@"

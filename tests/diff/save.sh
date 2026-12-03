@@ -14,7 +14,7 @@ same() { # name, rust json, stl json, rust rc, stl rc
   if [ "$4" = "$5" ] && diff <(echo "$2" | norm) <(echo "$3" | norm) >"$w/diff.txt"; then [ "$2" = "$3" ] && b=", byte-identical" || b=", equal after sorting keys"; echo "PASS $1 (rc $4$b)"; pass=$((pass+1));
   else echo "FAIL $1 (rc rust=$4 stl=$5)"; head -40 "$w/diff.txt"; fail=$((fail+1)); fi
 }
-modes() { (cd "$1" && find . \( -type f -o -type d -o -type l \) -exec stat -f '%N %Sp' {} \; | sort); }
+modes() { (cd "$1" && find . \( -type f -o -type d -o -type l \) -print0 | xargs -0 bash -c 'stat_name_text "$@"' _ | sort); }
 files() {
   if diff -r "$w/R/src" "$w/S/src" >"$w/fdiff.txt" && diff <(modes "$w/R/src") <(modes "$w/S/src") >>"$w/fdiff.txt"; then
     echo "PASS $1: files and modes identical"; pass=$((pass+1));
