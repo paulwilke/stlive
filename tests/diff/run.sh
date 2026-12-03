@@ -24,7 +24,7 @@ status=0
 for t in ${SUITES:-control.sh smoke.sh globals-env.sh launcher-io.sh state-files.sh request-state.sh output.sh args.sh launcher-exit.sh process.sh commands.sh protocol.sh changes.sh run-init.sh lifecycle.sh test-run.sh save.sh}; do
   n=$(basename "$t" .sh); FL_SLOW=1 perl -e 'alarm 1800; exec @ARGV' bash "tests/diff/$n.sh" > "$O/$n.txt" 2>&1; rc=$?
   [ $rc = 0 ] || status=1
-  echo "$label $n exit $rc $(grep -E '^---- ' "$O/$n.txt" | tail -1)"; grep -E '^FAIL' "$O/$n.txt" | head -5
+  echo "$label $n exit $rc $(grep -E '^---- ' "$O/$n.txt" | tail -1)"; grep -A6 -E '^FAIL' "$O/$n.txt" | head -40
 done
 for i in difftest1 difftest2; do $STL_RUST -i $i stop --force >/dev/null 2>&1; done
 exit $status

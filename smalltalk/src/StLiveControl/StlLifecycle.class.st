@@ -88,9 +88,10 @@ StlLifecycle class >> createLog: aFileReference cli: aCli [
 	"File::create(&log_path).expect(""cannot create log file""): when the log cannot be created, Rust panics."
 	| why |
 	[ StlFiles writeBytes: #[] to: aFileReference ] on: Error do: [ :e |
-		"The OS's reason, from the shell's own attempt (which creates the file when only Pharo failed)."
+		"The OS's reason, from the shell's own attempt (which creates the file when only Pharo failed). bash, not
+		/bin/sh: dash (Debian, Ubuntu) words it in its own way ('Directory nonexistent') instead of strerror."
 		why := StlProcess
-			outputOf: { '/bin/sh'. '-c'. 'exec 2>&1; umask ' , (StlFiles umask printStringBase: 8) , '; : > "$1"'. 'sh'. aFileReference fullName }
+			outputOf: { '/bin/bash'. '-c'. 'exec 2>&1; umask ' , (StlFiles umask printStringBase: 8) , '; : > "$1"'. 'sh'. aFileReference fullName }
 			env: nil
 			timeoutMs: 30000.
 		(why notNil and: [ why isEmpty ]) ifTrue: [ ^ self ].

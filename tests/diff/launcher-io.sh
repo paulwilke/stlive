@@ -206,7 +206,8 @@ sh3 "env: exported LC_ALL, SHLVL, a function" \
   '/bin/bash -c '\''f2l() { echo hi; }; export -f f2l; export LC_ALL=en_US.UTF-8 SHLVL=5 FIX2L=1; "$0" run --eval "$ENVX"'\'' "$X"'
 sh3 "env: LC_ALL not exported" '/bin/bash -c '\''LC_ALL=en_US.UTF-8; export SHLVL=3; "$0" run --eval "$ENVX"'\'' "$X"'
 sh3 "env: background job of a script (SIGINT ignored: stl.sh runs again)" \
-  '/bin/bash -c '\''export LC_ALL=de_DE.UTF-8 SHLVL=4; "$0" run --eval "$ENVX" & wait'\'' "$X"'
+  '/bin/bash -c '\''export LC_ALL=en_US.UTF-8 SHLVL=4; "$0" run --eval "$ENVX" & wait'\'' "$X"'
+# (a locale the system has: with one that is not installed, the bash of stl.sh itself warns as it starts)
 
 # ------------------------------------------------------------------ 1: fresh run, SIGINT ignored on entry
 echo "== launcher-1: test run --fresh in a background job (SIGINT/SIGTERM ignored on entry)"

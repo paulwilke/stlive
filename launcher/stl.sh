@@ -11,7 +11,9 @@ _stl_u=$_   # the caller's $_ (first: every command changes it)
 if [ -n "${_STL_SH_IGN+x}" ]; then # re-executed with SIGINT/SIGTERM reset (see below): the caller's values come along
   _stl_ign=$_STL_SH_IGN _stl_u=$_STL_SH_U _stl_lc=$_STL_SH_LC _stl_shlvl=$_STL_SH_SHLVL
   unset _STL_SH_IGN _STL_SH_U _STL_SH_LC _STL_SH_SHLVL
-  [ "$_stl_lc" = - ] && unset LC_ALL || LC_ALL=${_stl_lc#=}
+  # exported for compgen -e only (its value is sent from _stl_lc): the caller's own value could be a locale that is
+  # not installed, for which bash warns on every assignment
+  [ "$_stl_lc" = - ] && unset LC_ALL || export LC_ALL=C
 else
   _stl_ign= _stl_lc=- _stl_shlvl=
   [ -n "${LC_ALL+x}" ] && _stl_lc="=$LC_ALL"
