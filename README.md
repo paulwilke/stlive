@@ -11,8 +11,8 @@ stlive runs on **macOS** and **Linux** (tested on x86_64; an arm64 archive is bu
 You need bash, perl (`/usr/bin/perl`; standard on macOS and the usual Linux distributions), and `curl` and `unzip` for the Pharo download. No Rust toolchain is needed, and no compiler unless the bundled launcher does not run on your machine. Download the archive for your system from the [releases page](https://github.com/paulwilke/stlive/releases) (`stlive-VERSION-macos.tar.gz`, `stlive-VERSION-linux-x86_64.tar.gz` or `stlive-VERSION-linux-aarch64.tar.gz`), then:
 
 ```sh
-tar xzf stlive-0.11.0-linux-x86_64.tar.gz   # or …-macos.tar.gz
-cd stlive-0.11.0-linux-x86_64
+tar xzf stlive-0.12.0-linux-x86_64.tar.gz   # or …-macos.tar.gz
+cd stlive-0.12.0-linux-x86_64
 ./install.sh
 export PATH="$HOME/.stl/bin:$PATH"   # add this to your shell profile
 stlive init

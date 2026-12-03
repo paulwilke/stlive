@@ -4,7 +4,7 @@
 
 ## Installation
 
-stlive 0.11.0 is installed from a release archive; it needs no Rust toolchain. On macOS and Linux you need bash, perl (`/usr/bin/perl`), and `curl` and `unzip` for the Pharo download. Download the archive for your system (`stlive-VERSION-macos.tar.gz`, `stlive-VERSION-linux-x86_64.tar.gz`, `stlive-VERSION-linux-aarch64.tar.gz`) from the [releases page](https://github.com/paulwilke/stlive/releases), unpack it and run `./install.sh` in the unpacked directory.
+stlive 0.12.0 is installed from a release archive; it needs no Rust toolchain. On macOS and Linux you need bash, perl (`/usr/bin/perl`), and `curl` and `unzip` for the Pharo download. Download the archive for your system (`stlive-VERSION-macos.tar.gz`, `stlive-VERSION-linux-x86_64.tar.gz`, `stlive-VERSION-linux-aarch64.tar.gz`) from the [releases page](https://github.com/paulwilke/stlive/releases), unpack it and run `./install.sh` in the unpacked directory.
 
 `install.sh` downloads Pharo 14 from get.pharo.org into `~/.stl/pharo`, builds the control image (about a minute) and installs `~/.stl/bin/stlive`. A C compiler is used only when the bundled launcher does not run on your machine. Then put `~/.stl/bin` on your PATH and run `stlive init` once if you have no template yet.
 
@@ -114,11 +114,11 @@ Do not delete the only copy of unsaved work when recovering an image. `start` re
 
 One binary supports **Pharo 13 and Pharo 14**. `stlive init` installs 14 by default; `stlive init --pharo 13` selects 13, and a second version is installed beside the default one (`~/.stlive/pharo13/`, `config-13.json`). `start --pharo N` and `run --pharo N` pick a version; an instance remembers the version of its image (`"pharo"` in its config, shown by `status`, `image info` and `instances`) and refuses `--pharo` of another one (`pharo_mismatch`). A template made before 0.9 has no version recorded; it is detected from the `PharoNN.x-….sources` file next to its image (or `printVersion`), never assumed. What differs: Pharo before 14 needs `st file --no-quit` to stay alive, Pharo 14 keeps running by default and rejects the flag; stlive picks the right form from the detected version. `start --gtk` (`--worker --headless`) is an unverified opt-in for Spec-Gtk style work; `--vm-arg` passes extra VM options.
 
-| Platform | Status in 0.11.0 | Notes |
+| Platform | Status in 0.12.0 | Notes |
 |---|---|---|
 | macOS | Supported (developed and tested on arm64; the bundled launcher is a universal binary) | Main development platform; headless and Spec2/Morphic GUI workflows |
 | Linux | Supported (tested on x86_64; the bundled launcher is statically linked, so it does not depend on the distribution's glibc) | Installer, headless end-to-end and differential suites run on Linux; the GUI suite was run locally under Wayland |
-| Windows | Not supported | 0.10.0 ran core commands on Windows 11; 0.11.0 does not. Use 0.10.0 there |
+| Windows | Not supported | 0.10.0 ran core commands on Windows 11; 0.11.0 and later do not. Use 0.10.0 there |
 
 Work images can be Pharo 13 or 14 on every supported platform; the control image is always Pharo 14. Automatic download depends on an upstream Pharo VM for your OS/architecture.
 

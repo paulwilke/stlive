@@ -4,7 +4,7 @@ Sections: 1 Setup and instances · 2 Output, fields and exit codes · 3 Explorin
 
 ## 1 Setup and instances
 
-stlive 0.11.0 (macOS and Linux) is installed from a release archive with its `install.sh`: the CLI is `~/.stl/bin/stlive`, run by a control image in `~/.stl`. Put `~/.stl/bin` ahead of `~/.cargo/bin` on PATH if upgrading from 0.10. Use `stlive --version` to confirm the CLI version. See the repository's docs/operations.md.
+stlive 0.12.0 (macOS and Linux) is installed from a release archive with its `install.sh`: the CLI is `~/.stl/bin/stlive`, run by a control image in `~/.stl`. Put `~/.stl/bin` ahead of `~/.cargo/bin` on PATH if upgrading from 0.10. Use `stlive --version` to confirm the CLI version. See the repository's docs/operations.md.
 
 ```sh
 stlive init                    # once per machine: Pharo 14 (or --pharo 13) and an image with the server, in ~/.stlive

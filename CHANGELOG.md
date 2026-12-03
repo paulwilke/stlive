@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased – Linux
+## 0.12.0 – Linux
 stlive in Pharo now runs on Linux as well as on macOS.
 
+- **Upgrading from 0.11.0**: unpack the new archive and run its `./install.sh`; it updates `~/.stl` in place and keeps a `--bin` link.
 - **Release archives for Linux.** `stlive-VERSION-linux-x86_64.tar.gz` and `stlive-VERSION-linux-aarch64.tar.gz` install the same way (`./install.sh`). Their launcher is statically linked, so it runs whatever glibc the distribution has.
 - **Fix (Linux): a work image that resets the connection is `connection_lost`** (exit 3), as with the Rust CLI, no longer `empty_response` (exit 4) or `bad_response`. The Linux socket plugin takes the reset off the socket without recording it; the control image now reads the TCP state instead.
 - **Fix (bash launcher, bash 5): `test run --fresh` in a background job catches SIGINT/SIGTERM.** bash 5 lists a signal ignored on entry as `trap -- '' SIGINT`, which `stl.sh` took for its own handler, so the run was not interrupted.
