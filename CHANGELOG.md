@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.12.0 – Linux
+stlive in Pharo now runs on Linux as well as on macOS.
+
+- **Upgrading from 0.11.0**: unpack the new archive and run its `./install.sh`; it updates `~/.stl` in place and keeps a `--bin` link.
+- **Release archives for Linux.** `stlive-VERSION-linux-x86_64.tar.gz` and `stlive-VERSION-linux-aarch64.tar.gz` install the same way (`./install.sh`). Their launcher is statically linked, so it runs whatever glibc the distribution has.
+- **Fix (Linux): a work image that resets the connection is `connection_lost`** (exit 3), as with the Rust CLI, no longer `empty_response` (exit 4) or `bad_response`. The Linux socket plugin takes the reset off the socket without recording it; the control image now reads the TCP state instead.
+- **Fix (bash launcher, bash 5): `test run --fresh` in a background job catches SIGINT/SIGTERM.** bash 5 lists a signal ignored on entry as `trap -- '' SIGINT`, which `stl.sh` took for its own handler, so the run was not interrupted.
+- **CI and release** build and test on macOS and Linux: differential suites and end-to-end tests on Pharo 13 and 14, and the installation scenarios. The test scripts no longer need BSD `stat`, `nc` or `lsof`, nor a `/bin` without curl.
+- Tested on Linux x86_64 (Arch, bash 5.3, Wayland): the 17 differential suites on Pharo 13 and 14, `tests/e2e.sh` on Pharo 13 and 14 (275 checks each), `tests/e2e-gui.sh` (19 checks) and `tests/install-test.sh` (29 checks). Known: `StLiveServerTest>>testAcceptWaitsAgainAtOnceAfterATimeout` (in the work image's own tests) fails now and then on Linux with Pharo 14: it allows 5 ms between the listener's timeout and the next wait, and the scheduler sometimes holds the process up for about 16 ms. The server is not slower for it.
+
 ## 0.11.0 – stlive in Pharo
 The Rust CLI is replaced by a reimplementation written entirely in Pharo Smalltalk. The day-to-day commands continue to work with existing templates and projects.
 

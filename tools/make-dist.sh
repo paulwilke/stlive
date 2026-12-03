@@ -3,8 +3,8 @@
 # Run in a checkout (needs cc and python3). The archive needs neither: install.sh in it downloads Pharo 14 (or takes
 # --vm/--image) and builds the control image.
 # Contents: install.sh, VERSION, README.md, LICENSE, THIRD-PARTY-NOTICES, bin/stl (the C launcher; on macOS for arm64
-# and x86_64), bin/stl.sh, share/src (StLiveControl, Tonel), share/server-src (the StLive server sources),
-# share/launcher (build scripts), docs/ and skill/.
+# and x86_64, on Linux statically linked), bin/stl.sh, share/src (StLiveControl, Tonel), share/server-src (the StLive
+# server sources), share/launcher (build scripts), docs/ and skill/.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 src=$here/smalltalk/src
@@ -29,6 +29,10 @@ for p in BaselineOfStLiveControl StLiveControl; do
 done
 if [ "$os" = macos ]; then
   cc -O2 -Wall -arch arm64 -arch x86_64 -mmacosx-version-min=11.0 -o "$d/bin/stl" "$here/launcher/stl.c"
+elif [ "$(uname -s)" = Linux ]; then
+  # static (it uses no NSS: loopback only), so the bundled launcher runs whatever glibc the user's distribution has;
+  # dynamic when this system has no static libc (install.sh compiles or falls back to stl.sh where it does not run)
+  cc -O2 -Wall -static -o "$d/bin/stl" "$here/launcher/stl.c" 2>/dev/null || cc -O2 -Wall -o "$d/bin/stl" "$here/launcher/stl.c"
 else
   cc -O2 -Wall -o "$d/bin/stl" "$here/launcher/stl.c"
 fi

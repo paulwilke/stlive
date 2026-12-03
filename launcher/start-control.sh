@@ -41,6 +41,16 @@ done
 trap 'rmdir "$lock" 2>/dev/null' EXIT
 
 alive && exit 0   # someone else started it while we waited
+# The state file names a running control image of this home that did not greet in time (busy, or a loaded machine):
+# wait for it rather than start a second one beside it, which would leave the first running unseen.
+if [ -s "$state" ]; then
+  s=$(<"$state"); pid=${s#*\"pid\":}; pid=${pid%%[,\}]*}
+  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && ps -ww -o args= -p "$pid" 2>/dev/null | grep -qF -- "$image"; then
+    for _ in $(seq 1 3); do alive && exit 0; done
+    echo "stl: the control image (pid $pid) does not answer (see $STL_HOME/control.log); end it with: kill $pid" >&2
+    exit 3
+  fi
+fi
 rm -f "$state"
 
 # A defined environment (not the caller's), cwd = STL_HOME, no descriptors besides 0-2, and its own session (through

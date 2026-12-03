@@ -103,7 +103,9 @@ for i in $(seq 10); do (STL_HOME=$H3 $L ctl status > "$tmp/race.$i" 2>&1; echo $
 okc=$(grep -l '"ok":true' "$tmp"/race.* | wc -l | tr -d ' ')
 imgs=$(pgrep -f "$H3/control.image" | wc -l | tr -d ' ')
 check "10 launchers start one control image ($okc ok, $imgs images)" [ "$okc" = 10 -a "$imgs" = 1 ]
-STL_HOME=$H3 $L ctl stop >/dev/null; sleep 0.5
+[ "$imgs" = 1 ] || { ps -ww -o pid,ppid,etime,args -p "$(pgrep -d, -f "$H3/control.image")"; tail -n 20 "$H3/control.log"; cat "$tmp"/race.*; } 2>&1 | sed 's/^/     /'
+STL_HOME=$H3 $L ctl stop >/dev/null
+for _ in $(seq 1 50); do pgrep -f "$H3/control.image" >/dev/null || break; sleep 0.1; done   # a loaded machine may take a moment to end it
 check "ctl stop when nothing runs does not start one" [ "$(STL_HOME=$H3 $L ctl stop | json 'd["result"]["running"]')" = False -a "$(pgrep -f "$H3/control.image" | wc -l | tr -d ' ')" = 0 ]
 
 # --- authentication ----------------------------------------------------------------------------------------------
@@ -120,7 +122,16 @@ print("closed after %.2f s"%(time.time()-t))
 ' "$port" > "$tmp/dos" 2>&1
 rss1=$(ps -o rss= -p "$(ctlpid)")
 check "no token: big record refused, memory steady ($(cat "$tmp/dos"); RSS ${rss0}K -> ${rss1}K)" [ $((rss1 - rss0)) -lt 50000 ]
-printf 'STL1\0tWRONG\0aping\0\0' | nc 127.0.0.1 "$port" > "$tmp/wrong"
+# (python, not nc: nc is not everywhere, and its variants differ in what they do at the end of stdin)
+python3 -I -c '
+import socket,sys
+c=socket.create_connection(("127.0.0.1",int(sys.argv[1])),timeout=10); c.sendall(b"STL1\0tWRONG\0aping\0\0"); c.shutdown(socket.SHUT_WR)
+out=b""
+while True:
+    d=c.recv(65536)
+    if not d: break
+    out+=d
+sys.stdout.buffer.write(out)' "$port" > "$tmp/wrong" 2>/dev/null
 check "wrong token: exit 2, nothing run" grep -q '^x 2' "$tmp/wrong"
 
 # --- stale state file pointing at a foreign listener ---------------------------------------------------------------

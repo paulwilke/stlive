@@ -55,6 +55,48 @@ both_exit() {
   else no "$name" "exit rust=$(cat "$_tmp/r.rc") stl=$(cat "$_tmp/l.rc"); stl: $(head -c 300 "$_tmp/l.out.raw")"; fi
 }
 
+# File modes in the stat(1) of this system. BSD/macOS stat takes -f FORMAT; GNU stat takes -c FORMAT, and its -f
+# means "file system status", which answers something else instead of failing (so `stat -f … || stat -c …` is wrong).
+#   stat_octal FILE...   permission bits in octal (644)      stat_text FILE...    ls-style mode (-rw-r--r--)
+#   stat_name_text FILE...  "NAME MODE" per file
+if stat -c %a / >/dev/null 2>&1; then
+  stat_octal() { stat -c %a "$@"; }; stat_text() { stat -c %A "$@"; }; stat_name_text() { stat -c '%n %A' "$@"; }
+else
+  stat_octal() { stat -f %Lp "$@"; }; stat_text() { stat -f %Sp "$@"; }; stat_name_text() { stat -f '%N %Sp' "$@"; }
+fi
+export -f stat_octal stat_text stat_name_text
+# vm_in DIR: the VM binary of a get.pharo.org download in DIR (macOS app bundle or the Linux layout)
+vm_in() {
+  local c; for c in "$1/pharo-vm/Pharo.app/Contents/MacOS/Pharo" "$1/pharo-vm/pharo" "$1/pharo-vm/lib/pharo"; do
+    [ -x "$c" ] && { echo "$c"; return 0; }; done; echo "$1/pharo-vm/pharo"
+}
+
+# open_files PID: what the process has open, one line each (lsof; without it, Linux /proc: the link targets)
+# tcp_sockets PID: how many TCP sockets it has open
+open_files() {
+  if command -v lsof >/dev/null; then lsof -p "$1" 2>/dev/null; else ls -l "/proc/$1/fd" 2>/dev/null | sed -n 's/.* -> //p'; fi
+}
+tcp_sockets() {
+  if command -v lsof >/dev/null; then lsof -a -p "$1" -i TCP 2>/dev/null | tail -n +2 | wc -l | tr -d ' '; return; fi
+  python3 -I -c '
+import os,sys
+pid=sys.argv[1]; inodes=set()
+for t in ("tcp","tcp6"):
+    try:
+        for line in open("/proc/net/"+t).read().splitlines()[1:]: inodes.add(line.split()[9])
+    except OSError: pass
+n=0
+for fd in os.listdir("/proc/%s/fd"%pid):
+    try: l=os.readlink("/proc/%s/fd/%s"%(pid,fd))
+    except OSError: continue
+    if l.startswith("socket:[") and l[8:-1] in inodes: n+=1
+print(n)' "$1"
+}
+cwd_of() { # cwd_of PID: the process's working directory
+  if [ -e "/proc/$1/cwd" ]; then readlink "/proc/$1/cwd"; else lsof -a -p "$1" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p'; fi
+}
+export -f open_files
+
 # check NAME COMMAND...: a plain assertion
 check() { local name=$1; shift; if "$@"; then ok "$name"; else no "$name" "$*"; fi; }
 

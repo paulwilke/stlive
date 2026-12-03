@@ -298,7 +298,13 @@ PATH="$T/fake/bin:$PATH" REUSE=$n_dl both_init "downloaded home: --force downloa
 PATH="$T/fake/bin:$PATH" REUSE=$n_dl both_init "downloaded 13 home: a 14 beside it" init --pharo 14
 PATH="$T/fake/bin:$PATH" FAKE_CURL_FAIL=1 both_init "curl fails" init
 PATH="$T/fake/bin:$PATH" FAKE_SCRIPT_FAIL=1 both_init "get.pharo.org script fails" init
-CLI_PATH=/bin both_init "no curl in PATH" init
+# /bin without curl: on macOS /bin itself; where /bin is /usr/bin (Arch, Fedora, …) a copy of it without curl
+nocurl=/bin
+if [ -e /bin/curl ]; then
+  nocurl=$T/nocurl-bin; mkdir -p "$nocurl"
+  for f in /bin/*; do case ${f##*/} in curl) ;; *) ln -s "$f" "$nocurl/" ;; esac; done
+fi
+CLI_PATH=$nocurl both_init "no curl in PATH" init
 seed_image_only() { mkdir -p "$1/pharo"; printf 'img' >"$1/pharo/Pharo.image"; }
 seed_image_and_vm() { seed_image_only "$1"; mkdir -p "$1/pharo/pharo-vm"; cp "$T/fake/vm" "$1/pharo/pharo-vm/pharo"; }
 seed_default_13() { seed_image_and_vm "$1"; printf '{"vm":"%s","image":"%s","pharo":13}' "$1/pharo/pharo-vm/pharo" "$1/pharo/stlive.image" >"$1/config.json"; }
@@ -316,7 +322,7 @@ if [ -z "${RUNINIT_QUICK:-}" ]; then
   mkdir -p "$T/pristine"
   cp "$P14/Pharo.image" "$P14/Pharo.changes" "$T/pristine/"
   cp "$P14"/Pharo14*.sources "$T/pristine/"
-  VM14=$P14/pharo-vm/Pharo.app/Contents/MacOS/Pharo
+  VM14=$(vm_in "$P14")
   n=$((n+1)); hr=$T/h/${n}r; hl=$T/h/${n}l; mkdir -p "$hr" "$hl"
   ( STLIVE_HOME=$hr "$R" init --vm "$VM14" --image "$T/pristine/Pharo.image" >"$T/real.r.out" 2>"$T/real.r.err"; echo $? >"$T/real.r.rc" ) &
   ( STLIVE_HOME=$hl "$L" init --vm "$VM14" --image "$T/pristine/Pharo.image" >"$T/real.l.out" 2>"$T/real.l.err"; echo $? >"$T/real.l.rc" ) &

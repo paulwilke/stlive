@@ -459,7 +459,7 @@ StlClap class >> helpText: aKey env: aDictionary [
 
 { #category : 'help' }
 StlClap class >> versionLine [
-	"clap's --version: 'stlive 0.11.0' and LF."
+	"clap's --version: 'stlive 0.12.0' and LF."
 	^ StlHelp data at: 'version'
 ]
 

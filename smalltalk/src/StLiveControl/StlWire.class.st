@@ -40,8 +40,9 @@ StlWire class >> send: aByteArray toPort: aPort timeout: seconds [
 				message: 'Connection lost while waiting for the response: ' , (self osErrorText: socket socketError)
 				exit: 3 ].
 	"SocketStream ends quietly on a reset; read_to_end reports it (ECONNRESET), whatever was read before. The socket
-	plugin records the reset only when it came before any data: otherwise it is still pending on the descriptor."
-	((self isResetError: socket socketError) or: [ self isResetError: (self pendingError: socket) ]) ifTrue: [
+	plugin records the reset only when it came before any data: otherwise it is still pending on the descriptor.
+	On Linux the plugin's recv takes the reset off the descriptor without recording it; the TCP state still tells."
+	((self isResetError: socket socketError) or: [ (self isResetError: (self pendingError: socket)) or: [ self wasReset: socket ] ]) ifTrue: [
 		^ StlError
 			code: 'connection_lost'
 			message: 'Connection lost while waiting for the response: ' , (self osErrorText: self econnreset)
@@ -75,17 +76,41 @@ StlWire class >> econnreset [
 ]
 
 { #category : 'errors' }
-StlWire class >> pendingError: aSocket [
-	"getsockopt(SO_ERROR) of the socket's descriptor, 0 when it cannot be read. The descriptor is the first field of
-	the unix socket plugin's private socket struct, whose address follows sessionID and socketType in the handle."
-	| handle address fd value length |
+StlWire class >> descriptorOf: aSocket [
+	"The socket's file descriptor, nil when it cannot be read. It is the first field of the unix socket plugin's
+	private socket struct, whose address follows sessionID and socketType in the handle."
+	| handle address fd |
 	^ [ handle := aSocket socketHandle.
-	handle size = 16 ifFalse: [ ^ 0 ].
+	handle size = 16 ifFalse: [ ^ nil ].
 	address := ExternalAddress new.
 	1 to: 8 do: [ :k | address at: k put: (handle at: 8 + k) ].
-	address isNull ifTrue: [ ^ 0 ].
+	address isNull ifTrue: [ ^ nil ].
 	fd := address signedLongAt: 1.
-	fd > 2 ifFalse: [ ^ 0 ].
+	fd > 2 ifTrue: [ fd ] ifFalse: [ nil ] ]
+		on: Error
+		do: [ :e | nil ]
+]
+
+{ #category : 'errors' }
+StlWire class >> wasReset: aSocket [
+	"Linux: did the connection end with a reset? After the peer's FIN the socket is in CLOSE_WAIT (8), after a reset
+	in CLOSE (7): the first byte of getsockopt(IPPROTO_TCP, TCP_INFO), tcpi_state. Always false elsewhere."
+	| fd value length |
+	OSPlatform current isLinux ifFalse: [ ^ false ].
+	fd := (self descriptorOf: aSocket) ifNil: [ ^ false ].
+	^ [ value := ByteArray new: 256.
+	length := ByteArray new: 4.
+	length unsignedLongAt: 1 put: 256.
+	(self getsockopt: fd level: 6 name: 11 value: value length: length) = 0 and: [ (value at: 1) = 7 ] ]
+		on: Error
+		do: [ :e | false ]
+]
+
+{ #category : 'errors' }
+StlWire class >> pendingError: aSocket [
+	"getsockopt(SO_ERROR) of the socket's descriptor, 0 when it cannot be read."
+	| fd value length |
+	^ [ fd := (self descriptorOf: aSocket) ifNil: [ ^ 0 ].
 	value := ByteArray new: 4.
 	length := ByteArray new: 4.
 	length unsignedLongAt: 1 put: 4.

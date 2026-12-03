@@ -165,7 +165,7 @@ sh3 "--log /dev/stderr" '$X --log /dev/stderr -i nope ping'
 sh3 "--log /dev/stdout" '$X --log /dev/stdout -i fl1 eval 3+4'
 sh3 "--log relative, missing parents are created" '$X --log lg/sub/c.log -i nope ping; cat lg/sub/c.log; rm -r lg'
 sh3 "--log into a directory: ignored" '$X --log adir -i nope ping'
-sh3 "--log mode with umask 027" 'umask 027; rm -f m.log; $X --log m.log -i nope ping >/dev/null; stat -f %Lp m.log; rm -f m.log'
+sh3 "--log mode with umask 027" 'umask 027; rm -f m.log; $X --log m.log -i nope ping >/dev/null; stat_octal m.log; rm -f m.log'
 sh3 "STLIVE_LOG=/dev/stderr" 'STLIVE_LOG=/dev/stderr $X -i nope ping'
 
 # ------------------------------------------------------------------------------------------------ 10 + 23: invalid UTF-8
